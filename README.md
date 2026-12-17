@@ -49,7 +49,7 @@ It installs next to the official Moonlight app (application id `com.limelight.pl
 
 ## Download
 
-There is no release yet: build the APK yourself (see below).
+Download the APK from the [releases page](https://github.com/pic38/MoonlightPlus/releases), or build it yourself (see below).
 
 ## Building
 
@@ -129,7 +129,7 @@ Il s'installe à côté de l'application Moonlight officielle (identifiant `com.
 
 ## Téléchargement
 
-Pas encore de version publiée : compilez l'APK vous-même (voir ci-dessous).
+Téléchargez l'APK sur la [page des versions](https://github.com/pic38/MoonlightPlus/releases), ou compilez-le vous-même (voir ci-dessous).
 
 ## Compilation
 
