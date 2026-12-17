@@ -65,6 +65,9 @@ public class QuickSettingsDialog {
                 R.array.cursor_follow_names, R.array.cursor_follow_values, PreferenceConfiguration.CURSOR_FOLLOW_ZONE);
         addSeek(R.string.title_center_zone, PreferenceConfiguration.CENTER_ZONE_PREF_STRING,
                 0, 95, 5, PreferenceConfiguration.DEFAULT_CENTER_ZONE);
+        addCheck(R.string.title_checkbox_fullscreen, PreferenceConfiguration.FULLSCREEN_PREF_STRING, true);
+        addList(R.string.title_host_keyboard_layout, PreferenceConfiguration.HOST_KEYBOARD_LAYOUT_PREF_STRING,
+                R.array.host_keyboard_layout_names, R.array.host_keyboard_layout_values, "qwerty");
         addSeek(R.string.title_key_bar_size, PreferenceConfiguration.KEY_BAR_SIZE_PREF_STRING,
                 60, 200, 10, PreferenceConfiguration.DEFAULT_KEY_BAR_SIZE);
         addList(R.string.title_key_bar_rows, PreferenceConfiguration.KEY_BAR_ROWS_PREF_STRING,
@@ -119,6 +122,22 @@ public class QuickSettingsDialog {
             }
         });
         content.addView(seek);
+    }
+
+    private void addCheck(int titleRes, final String key, boolean def) {
+        android.widget.CheckBox box = new android.widget.CheckBox(activity);
+        box.setText(titleRes);
+        box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        box.setChecked(prefs.getBoolean(key, def));
+        box.setPadding(box.getPaddingLeft(), dp(8), 0, dp(8));
+        box.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                prefs.edit().putBoolean(key, isChecked).apply();
+                listener.onQuickSettingsChanged();
+            }
+        });
+        content.addView(box);
     }
 
     private void addList(int titleRes, final String key, int namesRes, int valuesRes, String def) {

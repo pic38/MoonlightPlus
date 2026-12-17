@@ -315,7 +315,7 @@
     <string name="screen_display_summary">Orientation, remplir la hauteur, suivi du curseur, pixels nets</string>
     <string name="screen_touch">Contrôles tactiles</string>
     <string name="screen_touch_summary">Trackpad, presets de gestes, vitesse du curseur</string>
-    <string name="screen_keybar">Barre de touches et raccourcis</string>
+    <string name="screen_keybar">Clavier, barre de touches et raccourcis</string>
     <string name="screen_keybar_summary">Touches toujours visibles, raccourcis personnalisés</string>
     <string name="screen_video_summary">Résolution, images par seconde, débit, régulation des images</string>
     <string name="screen_audio_summary">Canaux audio, effets sonores</string>
@@ -383,4 +383,11 @@
     <string name="quick_settings_title">Réglages rapides</string>
     <string name="quick_settings_close">Fermer</string>
     <string name="quick_settings_note">Les autres réglages (résolution, mode d\'affichage, pixels nets…) sont dans les paramètres de l\'app et s\'appliquent à la session suivante.</string>
+    <string name="title_checkbox_fullscreen">Plein écran</string>
+    <string name="summary_checkbox_fullscreen">Masquer la barre d\'état et la barre de navigation pendant le stream</string>
+    <string name="title_host_keyboard_layout">Disposition du clavier du PC</string>
+    <string name="summary_host_keyboard_layout">Disposition utilisée par le PC pendant le stream. QWERTY envoie les touches telles quelles (comportement d\'origine) ; AZERTY/QWERTZ traduisent les caractères tapés pour qu\'ils sortent correctement.</string>
+    <string name="host_layout_qwerty">QWERTY (US) - sans traduction</string>
+    <string name="host_layout_azerty">AZERTY (français)</string>
+    <string name="host_layout_qwertz">QWERTZ (allemand)</string>
 </resources>

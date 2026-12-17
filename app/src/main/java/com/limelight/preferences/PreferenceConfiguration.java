@@ -104,6 +104,10 @@ public class PreferenceConfiguration {
     public static final int DEFAULT_KEY_BAR_SIZE = 120;
     public static final String KEY_BAR_ROWS_PREF_STRING = "list_key_bar_rows";
     public static final String DEFAULT_KEY_BAR_ROWS = "2";
+    // MoonlightPlus: full screen (immersive) or system bars visible
+    public static final String FULLSCREEN_PREF_STRING = "checkbox_fullscreen";
+    // MoonlightPlus: keyboard layout of the host, for typed characters
+    public static final String HOST_KEYBOARD_LAYOUT_PREF_STRING = "list_host_keyboard_layout";
     // MoonlightPlus: touch gesture preset (built-in or custom slot)
     public static final String GESTURE_PRESET_PREF_STRING = "list_touch_preset";
     // MoonlightPlus: how the view follows the cursor
@@ -178,6 +182,8 @@ public class PreferenceConfiguration {
     public int zoomCompensation;
     public int keyBarSize;
     public int keyBarRows;
+    public boolean fullscreen;
+    public String hostKeyboardLayout;
     public String gesturePreset;
     public String cursorFollow;
     public int centerZonePercent;
@@ -635,6 +641,8 @@ public class PreferenceConfiguration {
         config.trackpadAcceleration = prefs.getInt(TRACKPAD_ACCELERATION_PREF_STRING, DEFAULT_TRACKPAD_ACCELERATION);
         config.zoomCompensation = prefs.getInt(ZOOM_COMPENSATION_PREF_STRING, DEFAULT_ZOOM_COMPENSATION);
         config.keyBarSize = prefs.getInt(KEY_BAR_SIZE_PREF_STRING, DEFAULT_KEY_BAR_SIZE);
+        config.fullscreen = prefs.getBoolean(FULLSCREEN_PREF_STRING, true);
+        config.hostKeyboardLayout = prefs.getString(HOST_KEYBOARD_LAYOUT_PREF_STRING, "qwerty");
         try {
             config.keyBarRows = Integer.parseInt(prefs.getString(KEY_BAR_ROWS_PREF_STRING, DEFAULT_KEY_BAR_ROWS));
         } catch (NumberFormatException e) {

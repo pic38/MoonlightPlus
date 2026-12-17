@@ -38,6 +38,7 @@ import com.limelight.ui.VirtualCursor;
 import com.limelight.ui.VideoScaler;
 import com.limelight.ui.KeyBar;
 import com.limelight.ui.Shortcut;
+import com.limelight.binding.input.HostKeyboardLayout;
 import com.limelight.ui.QuickSettingsDialog;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
@@ -72,6 +73,7 @@ import android.util.Rational;
 import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
+import android.view.WindowInsets;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -115,6 +117,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private VideoScaler videoScaler;
     private KeyBar keyBar;
     private TrackpadGestures trackpadGestures;
+    // MoonlightPlus: character translation for the host keyboard layout (null = QWERTY, no translation)
+    private HostKeyboardLayout hostLayout;
+    private static class RemappedKey {
+        HostKeyboardLayout.KeyStroke stroke;
+        boolean addedShift, releasedShift;
+    }
+    private final java.util.HashMap<Integer, RemappedKey> remappedKeys = new java.util.HashMap<>();
 
     // MoonlightPlus: pinch to zoom
     private static final int PINCH_NONE = 0, PINCH_UNDECIDED = 1, PINCH_ZOOMING = 2, PINCH_SCROLLING = 3;
@@ -246,6 +255,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         prefConfig = PreferenceConfiguration.readPreferences(this);
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
+        // MoonlightPlus: host keyboard layout and full screen mode
+        hostLayout = HostKeyboardLayout.forName(prefConfig.hostKeyboardLayout);
+
         // Enter landscape unless we're on a square screen
         setPreferredOrientationForCurrentDisplay();
 
@@ -265,6 +277,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Listen for non-touch events on the game surface
         streamView = findViewById(R.id.surfaceView);
         geomView = streamView;
+        setupWindowedInsets();
+        applyFullscreenMode();
         streamView.setOnGenericMotionListener(this);
         streamView.setOnKeyListener(this);
         streamView.setInputCallbacks(this);
@@ -1082,7 +1096,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 // In multi-window mode on N+, we need to drop our layout flags or we'll
                 // be drawing underneath the system UI.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode()) {
+                if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode()) ||
+                        (prefConfig != null && !prefConfig.fullscreen)) {
+                    // MoonlightPlus: also when full screen is disabled (system bars visible)
                     Game.this.getWindow().getDecorView().setSystemUiVisibility(
                             View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
                 }
@@ -1121,7 +1137,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             decoderRenderer.notifyVideoBackground();
         }
         else {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            if (prefConfig.fullscreen) {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            }
             decoderRenderer.notifyVideoForeground();
         }
 
@@ -1473,6 +1491,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 return false;
             }
 
+            // MoonlightPlus: send the character as typed on the host keyboard layout
+            if (hostLayout != null && remappedKeyDown(event)) {
+                return true;
+            }
+
             // We'll send it as a raw key event if we have a key mapping, otherwise we'll send it
             // as UTF-8 text (if it's a printable character).
             short translated = keyboardTranslator.translate(event.getKeyCode(), event.getDeviceId());
@@ -1560,6 +1583,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             // Pass through keyboard input if we're not grabbing
             if (!grabbedInput) {
                 return false;
+            }
+
+            // MoonlightPlus: release a key sent through the host keyboard layout
+            if (remappedKeyUp(event.getKeyCode())) {
+                return true;
             }
 
             short translated = keyboardTranslator.translate(event.getKeyCode(), event.getDeviceId());
@@ -2355,6 +2383,116 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
     }
 
+    // MoonlightPlus: key down translated for the host keyboard layout. Returns true if handled.
+    private boolean remappedKeyDown(KeyEvent event) {
+        int meta = event.getMetaState() & ~(KeyEvent.META_CTRL_MASK | KeyEvent.META_ALT_MASK | KeyEvent.META_META_MASK);
+        int unicode = event.getUnicodeChar(meta);
+        if (unicode <= 0 || (unicode & KeyCharacterMap.COMBINING_ACCENT) != 0) {
+            return false;
+        }
+        HostKeyboardLayout.KeyStroke stroke = hostLayout.map((char) unicode);
+        if (stroke == null) {
+            return false;
+        }
+        if (event.getRepeatCount() > 0) {
+            return true; // the host repeats held keys itself
+        }
+
+        boolean shiftHeld = (modifierFlags & KeyboardPacket.MODIFIER_SHIFT) != 0;
+        RemappedKey rk = new RemappedKey();
+        rk.stroke = stroke;
+        rk.addedShift = stroke.shift && !shiftHeld;
+        // Shift used on the phone to get this character, but the host doesn't need it for it
+        rk.releasedShift = !stroke.shift && shiftHeld && event.isShiftPressed();
+
+        byte mods = getModifierState();
+        if (rk.addedShift) {
+            mods |= KeyboardPacket.MODIFIER_SHIFT;
+        }
+        if (rk.releasedShift) {
+            mods &= ~KeyboardPacket.MODIFIER_SHIFT;
+            conn.sendKeyboardInput(HostKeyboardLayout.VK_LSHIFT, KeyboardPacket.KEY_UP, mods, (byte) 0);
+        }
+        if (rk.addedShift) {
+            conn.sendKeyboardInput(HostKeyboardLayout.VK_LSHIFT, KeyboardPacket.KEY_DOWN, mods, (byte) 0);
+        }
+        if (stroke.altGr) {
+            conn.sendKeyboardInput(HostKeyboardLayout.VK_RMENU, KeyboardPacket.KEY_DOWN, mods, (byte) 0);
+        }
+        conn.sendKeyboardInput(stroke.vk, KeyboardPacket.KEY_DOWN, mods, (byte) 0);
+        remappedKeys.put(event.getKeyCode(), rk);
+        return true;
+    }
+
+    private boolean remappedKeyUp(int keyCode) {
+        RemappedKey rk = remappedKeys.remove(keyCode);
+        if (rk == null) {
+            return false;
+        }
+        byte mods = getModifierState();
+        conn.sendKeyboardInput(rk.stroke.vk, KeyboardPacket.KEY_UP, mods, (byte) 0);
+        if (rk.stroke.altGr) {
+            conn.sendKeyboardInput(HostKeyboardLayout.VK_RMENU, KeyboardPacket.KEY_UP, mods, (byte) 0);
+        }
+        if (rk.addedShift) {
+            conn.sendKeyboardInput(HostKeyboardLayout.VK_LSHIFT, KeyboardPacket.KEY_UP, mods, (byte) 0);
+        }
+        if (rk.releasedShift) {
+            conn.sendKeyboardInput(HostKeyboardLayout.VK_LSHIFT, KeyboardPacket.KEY_DOWN, mods, (byte) 0);
+        }
+        return true;
+    }
+
+    // MoonlightPlus: full screen (immersive) or with the status and navigation bars visible
+    private void applyFullscreenMode() {
+        if (prefConfig.fullscreen) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
+        else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
+        hideSystemUi(0);
+        View content = (View) streamView.getParent();
+        if (content.getParent() instanceof View) {
+            ((View) content.getParent()).requestApplyInsets();
+        }
+    }
+
+    private void setupWindowedInsets() {
+        final View content = (View) streamView.getParent();
+        if (!(content.getParent() instanceof View)) {
+            return;
+        }
+        ((View) content.getParent()).setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int l = 0, t = 0, r = 0, b = 0;
+                if (prefConfig != null && !prefConfig.fullscreen) {
+                    // Keep the stream out of the status/navigation bars
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        android.graphics.Insets bars = insets.getInsets(
+                                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                        l = bars.left; t = bars.top; r = bars.right; b = bars.bottom;
+                    }
+                    else {
+                        l = insets.getSystemWindowInsetLeft();
+                        t = insets.getSystemWindowInsetTop();
+                        r = insets.getSystemWindowInsetRight();
+                        b = insets.getSystemWindowInsetBottom();
+                    }
+                }
+                if (content.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) content.getLayoutParams();
+                    if (lp.leftMargin != l || lp.topMargin != t || lp.rightMargin != r || lp.bottomMargin != b) {
+                        lp.setMargins(l, t, r, b);
+                        content.setLayoutParams(lp);
+                    }
+                }
+                return v.onApplyWindowInsets(insets);
+            }
+        });
+    }
+
     // MoonlightPlus: (re)create the key bar with the current size/rows settings
     private void createKeyBar() {
         FrameLayout container = (FrameLayout) streamView.getParent();
@@ -2401,6 +2539,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         prefConfig.gesturePreset = latest.gesturePreset;
         prefConfig.cursorFollow = latest.cursorFollow;
         prefConfig.centerZonePercent = latest.centerZonePercent;
+
+        if (!latest.hostKeyboardLayout.equals(prefConfig.hostKeyboardLayout)) {
+            prefConfig.hostKeyboardLayout = latest.hostKeyboardLayout;
+            hostLayout = HostKeyboardLayout.forName(latest.hostKeyboardLayout);
+        }
+        if (latest.fullscreen != prefConfig.fullscreen) {
+            prefConfig.fullscreen = latest.fullscreen;
+            applyFullscreenMode();
+        }
 
         if (trackpadGestures != null) {
             trackpadGestures.setSensitivity(latest.trackpadSensitivity / 100.0f);
@@ -2943,6 +3090,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public void keyboardEvent(boolean buttonDown, short keyCode) {
         short keyMap = keyboardTranslator.translate(keyCode, -1);
+        // MoonlightPlus: key bar / shortcut letters at their position on the host layout
+        // (only keys that don't need Shift/AltGr there, so that shortcuts keep their meaning)
+        if (keyMap != 0 && hostLayout != null) {
+            int c = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).get(keyCode, 0);
+            HostKeyboardLayout.KeyStroke stroke = c > 0 ? hostLayout.map((char) c) : null;
+            if (stroke != null && !stroke.shift && !stroke.altGr) {
+                keyMap = stroke.vk;
+            }
+        }
         if (keyMap != 0) {
             // handleSpecialKeys() takes the Android keycode
             if (handleSpecialKeys(keyCode, buttonDown)) {

@@ -257,4 +257,14 @@
         <item>1</item>
         <item>2</item>
     </string-array>
+    <string-array name="host_keyboard_layout_names">
+        <item>@string/host_layout_qwerty</item>
+        <item>@string/host_layout_azerty</item>
+        <item>@string/host_layout_qwertz</item>
+    </string-array>
+    <string-array name="host_keyboard_layout_values" translatable="false">
+        <item>qwerty</item>
+        <item>azerty</item>
+        <item>qwertz</item>
+    </string-array>
 </resources>

@@ -145,6 +145,12 @@ public class StreamViewport {
             WindowInsets insets = container.getRootWindowInsets();
             if (insets != null) {
                 ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                // The IME inset is measured from the window bottom; the container may end above it
+                // (navigation bar visible when full screen is off)
+                int[] l = new int[2];
+                container.getLocationInWindow(l);
+                int gap = container.getRootView().getHeight() - (l[1] + container.getHeight());
+                ime = Math.max(0, ime - Math.max(0, gap));
             }
         }
 

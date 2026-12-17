@@ -335,7 +335,7 @@
     <string name="screen_display_summary">Orientation, fill height, cursor following, sharp pixels</string>
     <string name="screen_touch">Touch controls</string>
     <string name="screen_touch_summary">Trackpad, gesture presets, cursor speed</string>
-    <string name="screen_keybar">Key bar and shortcuts</string>
+    <string name="screen_keybar">Keyboard, key bar and shortcuts</string>
     <string name="screen_keybar_summary">Always-visible keys, custom shortcuts</string>
     <string name="screen_video_summary">Resolution, frame rate, bitrate, frame pacing</string>
     <string name="screen_audio_summary">Audio channels, sound effects</string>
@@ -403,4 +403,11 @@
     <string name="quick_settings_title">Quick settings</string>
     <string name="quick_settings_close">Close</string>
     <string name="quick_settings_note">Other settings (resolution, display mode, sharp pixels...) are in the app settings and apply to the next session.</string>
+    <string name="title_checkbox_fullscreen">Full screen</string>
+    <string name="summary_checkbox_fullscreen">Hide the status and navigation bars during the stream</string>
+    <string name="title_host_keyboard_layout">PC keyboard layout</string>
+    <string name="summary_host_keyboard_layout">Layout used by the PC during the stream. QWERTY sends keys unchanged (original behaviour); AZERTY/QWERTZ translate typed characters so that they come out right.</string>
+    <string name="host_layout_qwerty">QWERTY (US) - no translation</string>
+    <string name="host_layout_azerty">AZERTY (French)</string>
+    <string name="host_layout_qwertz">QWERTZ (German)</string>
 </resources>
