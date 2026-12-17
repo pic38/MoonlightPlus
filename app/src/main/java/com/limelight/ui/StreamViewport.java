@@ -43,6 +43,8 @@ public class StreamViewport {
     private float zoom = 1.0f;
     private int containerW, containerH; // full container size
     private int imeHeight;              // height hidden by the soft keyboard
+    private View bottomBar;             // MoonlightPlus key bar, kept above the keyboard
+    private int bottomBarHeight;
     private int viewW, viewH;           // current displayed stream size
     private float transX, transY;
     private float cursorNX = 0.5f, cursorNY = 0.5f; // last known cursor position, normalized
@@ -86,12 +88,21 @@ public class StreamViewport {
         cursorNY = ny;
     }
 
+    /** A bar shown at the bottom of the container: the stream is kept above it, and it is kept above the keyboard. */
+    public void setBottomBar(View bar) {
+        this.bottomBar = bar;
+        onContainerMaybeChanged();
+    }
+
     public Mode getMode() {
         return mode;
     }
 
+    public static final float MAX_ZOOM = 6.0f;
+
+    /** Zoom relative to the mode's base size. Below 1 zooms out, down to the whole PC screen. */
     public void setZoom(float zoom) {
-        this.zoom = Math.max(1.0f, Math.min(zoom, 6.0f));
+        this.zoom = zoom;
         relayout();
     }
 
@@ -141,18 +152,23 @@ public class StreamViewport {
         int w = container.getWidth();
         int h = container.getHeight();
         int ime = computeImeHeight();
+        int barH = (bottomBar != null && bottomBar.getVisibility() == View.VISIBLE) ? bottomBar.getHeight() : 0;
 
-        if (w != containerW || h != containerH || ime != imeHeight) {
+        if (w != containerW || h != containerH || ime != imeHeight || barH != bottomBarHeight) {
             containerW = w;
             containerH = h;
             imeHeight = ime;
+            bottomBarHeight = barH;
+            if (bottomBar != null) {
+                bottomBar.setTranslationY(-imeHeight);
+            }
             relayout();
         }
     }
 
     private void relayout() {
         int availW = containerW;
-        int availH = containerH - imeHeight;
+        int availH = containerH - imeHeight - bottomBarHeight;
         if (availW <= 0 || availH <= 0) {
             return;
         }
@@ -174,6 +190,16 @@ public class StreamViewport {
                 baseH = baseW / streamAspect;
             }
         }
+
+        // Zoom out down to the whole PC screen, zoom in up to MAX_ZOOM
+        float minZoom = (float) Math.min(1.0, Math.min(availW / baseW, availH / baseH));
+        if (Math.abs(zoom - 1.0f) < 0.05f) {
+            zoom = 1.0f; // snap to the default size
+        }
+        if (zoom < minZoom * 1.04f) {
+            zoom = minZoom; // snap to "whole screen"
+        }
+        zoom = Math.min(zoom, MAX_ZOOM);
 
         int newW = (int) Math.round(baseW * zoom);
         int newH = (int) Math.round(baseH * zoom);
@@ -227,7 +253,7 @@ public class StreamViewport {
         cursorNY = ny;
 
         int availW = containerW;
-        int availH = containerH - imeHeight;
+        int availH = containerH - imeHeight - bottomBarHeight;
         if (viewW == 0 || availW <= 0 || availH <= 0) {
             return;
         }

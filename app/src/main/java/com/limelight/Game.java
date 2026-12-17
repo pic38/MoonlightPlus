@@ -34,6 +34,7 @@ import com.limelight.ui.StreamView;
 import com.limelight.ui.StreamViewport;
 import com.limelight.ui.VirtualCursor;
 import com.limelight.ui.VideoScaler;
+import com.limelight.ui.KeyBar;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -108,6 +109,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private View geomView;
     private boolean useVideoScaler;
     private VideoScaler videoScaler;
+    private KeyBar keyBar;
 
     // MoonlightPlus: pinch to zoom
     private static final int PINCH_NONE = 0, PINCH_UNDECIDED = 1, PINCH_ZOOMING = 2, PINCH_SCROLLING = 3;
@@ -533,6 +535,27 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
         }
 
+        // MoonlightPlus: always-visible key bar
+        if (prefConfig.keyBar) {
+            keyBar = new KeyBar(this, new KeyBar.Callbacks() {
+                @Override
+                public void sendKey(int androidKeyCode, boolean down) {
+                    if (grabbedInput && conn != null) {
+                        keyboardEvent(down, (short) androidKeyCode);
+                    }
+                }
+
+                @Override
+                public void toggleSoftKeyboard() {
+                    toggleKeyboard();
+                }
+            });
+            ((FrameLayout) streamView.getParent()).addView(keyBar, keyBar.makeLayoutParams());
+            if (viewport != null) {
+                viewport.setBottomBar(keyBar);
+            }
+        }
+
         if (prefConfig.onscreenController) {
             // create virtual onscreen controller
             virtualController = new VirtualController(controllerHandler,
@@ -626,6 +649,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 if (virtualController != null) {
                     virtualController.hide();
                 }
+                if (keyBar != null) {
+                    keyBar.setVisibility(View.GONE);
+                }
 
                 performanceOverlayView.setVisibility(View.GONE);
                 notificationOverlayView.setVisibility(View.GONE);
@@ -643,6 +669,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 if (virtualController != null) {
                     virtualController.show();
+                }
+                if (keyBar != null) {
+                    keyBar.setVisibility(View.VISIBLE);
                 }
 
                 if (prefConfig.enablePerfOverlay) {
@@ -1463,6 +1492,16 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyUp(KeyEvent event) {
+        boolean handled = handleKeyUpInternal(event);
+
+        // MoonlightPlus: a key was typed, release the one-shot modifiers of the key bar
+        if (handled && keyBar != null && !KeyEvent.isModifierKey(event.getKeyCode())) {
+            keyBar.onNonModifierKeyUp();
+        }
+        return handled;
+    }
+
+    private boolean handleKeyUpInternal(KeyEvent event) {
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
@@ -1522,7 +1561,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     public boolean onKeyMultiple(int keyCode, int repeatCount, KeyEvent event) {
-        return handleKeyMultiple(event) || super.onKeyMultiple(keyCode, repeatCount, event);
+        if (handleKeyMultiple(event)) {
+            if (keyBar != null) {
+                keyBar.onNonModifierKeyUp();
+            }
+            return true;
+        }
+        return super.onKeyMultiple(keyCode, repeatCount, event);
     }
 
     private boolean handleKeyMultiple(KeyEvent event) {
@@ -2262,7 +2307,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 }
                 if (pinchState == PINCH_ZOOMING) {
                     float zoom = pinchStartZoom * pointerSpan(event) / pinchStartSpan;
-                    viewport.setZoom(zoom < 1.05f ? 1.0f : zoom);
+                    viewport.setZoom(zoom);
                     return true;
                 }
                 return false;

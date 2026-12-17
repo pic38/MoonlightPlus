@@ -71,7 +71,7 @@ public class PreferenceConfiguration {
     private static final String GAMEPAD_MOTION_SENSORS_PREF_STRING = "checkbox_gamepad_motion_sensors";
     private static final String GAMEPAD_MOTION_FALLBACK_PREF_STRING = "checkbox_gamepad_motion_fallback";
 
-    static final String DEFAULT_RESOLUTION = "1280x720";
+    static final String DEFAULT_RESOLUTION = "1920x1080"; // MoonlightPlus: match a 1080p host, avoids down+upscaling
     static final String DEFAULT_FPS = "60";
     private static final boolean DEFAULT_STRETCH = false;
     public static final String ORIENTATION_SENSOR = "sensor";
@@ -87,6 +87,9 @@ public class PreferenceConfiguration {
     // MoonlightPlus: bilinear smoothing when scaling (off = sharp nearest-neighbour pixels)
     private static final String SMOOTH_SCALING_PREF_STRING = "checkbox_smooth_scaling";
     private static final boolean DEFAULT_SMOOTH_SCALING = false;
+    // MoonlightPlus: always-visible key bar (Esc, Tab, sticky modifiers, arrows...)
+    private static final String KEY_BAR_PREF_STRING = "checkbox_key_bar";
+    private static final boolean DEFAULT_KEY_BAR = true;
     private static final boolean DEFAULT_SOPS = true;
     private static final boolean DEFAULT_DISABLE_TOASTS = false;
     private static final boolean DEFAULT_HOST_AUDIO = false;
@@ -146,6 +149,7 @@ public class PreferenceConfiguration {
     public String orientation;
     public String displayMode;
     public boolean smoothScaling;
+    public boolean keyBar;
     public String language;
     public boolean smallIconMode, multiController, usbDriver, flipFaceButtons;
     public boolean onscreenController;
@@ -595,6 +599,7 @@ public class PreferenceConfiguration {
         config.orientation = prefs.getString(ORIENTATION_PREF_STRING, DEFAULT_ORIENTATION);
         config.displayMode = prefs.getString(DISPLAY_MODE_PREF_STRING, DEFAULT_DISPLAY_MODE);
         config.smoothScaling = prefs.getBoolean(SMOOTH_SCALING_PREF_STRING, DEFAULT_SMOOTH_SCALING);
+        config.keyBar = prefs.getBoolean(KEY_BAR_PREF_STRING, DEFAULT_KEY_BAR);
         config.playHostAudio = prefs.getBoolean(HOST_AUDIO_PREF_STRING, DEFAULT_HOST_AUDIO);
         config.smallIconMode = prefs.getBoolean(SMALL_ICONS_PREF_STRING, getDefaultSmallMode(context));
         config.multiController = prefs.getBoolean(MULTI_CONTROLLER_PREF_STRING, DEFAULT_MULTI_CONTROLLER);

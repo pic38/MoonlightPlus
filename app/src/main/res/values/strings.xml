@@ -162,6 +162,8 @@
     <string name="summary_display_mode_list">Fill height: the PC screen uses the full height (above the keyboard when it is open) and the view follows the cursor. Fit: the whole PC screen is visible.</string>
     <string name="display_mode_fill_height">Fill height (follow cursor)</string>
     <string name="display_mode_fit">Fit whole screen</string>
+    <string name="title_checkbox_key_bar">Key bar</string>
+    <string name="summary_checkbox_key_bar">Always-visible bar: Esc, Tab, Ctrl, Alt, Shift, Super, arrows, F1-F12. Modifiers: 1 tap = next key, 2 taps = locked, 3 taps = off.</string>
     <string name="title_checkbox_smooth_scaling">Smooth pixels</string>
     <string name="summary_checkbox_smooth_scaling">Off: sharp pixels when the image is enlarged or zoomed (pinch with two fingers). On: smoothed image, as in the original Moonlight. Always on with HDR.</string>
     <string name="orientation_landscape">Landscape</string>
