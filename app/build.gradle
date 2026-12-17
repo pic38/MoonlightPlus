@@ -1,5 +1,15 @@
 apply plugin: 'com.android.application'
 
+// MoonlightPlus: release signing key, kept outside the repository.
+// Path from -Pmoonlightplus.signing=..., default ~/.config/moonlightplus/signing.properties
+// (storeFile, storePassword, keyAlias, keyPassword). Without it, release builds are unsigned.
+def signingFile = file(project.findProperty('moonlightplus.signing') ?:
+        "${System.getProperty('user.home')}/.config/moonlightplus/signing.properties")
+def signingProps = new Properties()
+if (signingFile.exists()) {
+    signingFile.withInputStream { signingProps.load(it) }
+}
+
 android {
     ndkVersion "29.0.14206865"
 
@@ -11,8 +21,9 @@ android {
         minSdk 21
         targetSdk 36
 
-        versionName "12.2"
-        versionCode = 315
+        // MoonlightPlus version, based on Moonlight 12.2 (versionCode 315)
+        versionName "1.1 (Moonlight 12.2)"
+        versionCode = 316
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'
@@ -81,6 +92,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (signingProps.getProperty('storeFile')) {
+            moonlightplus {
+                storeFile file(signingProps.getProperty('storeFile'))
+                storePassword signingProps.getProperty('storePassword')
+                keyAlias signingProps.getProperty('keyAlias')
+                keyPassword signingProps.getProperty('keyPassword')
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ".plus"
@@ -118,9 +140,13 @@ android {
             // is to please change the applicationId before you publish.
             //
             // TL;DR: Leave the following line alone!
-            applicationIdSuffix ".unofficial"
-            resValue "string", "app_label", "Moonlight"
-            resValue "string", "app_label_root", "Moonlight (Root)"
+            // MoonlightPlus: own application ID, same as the debug build
+            applicationIdSuffix ".plus"
+            resValue "string", "app_label", "MoonlightPlus"
+            resValue "string", "app_label_root", "MoonlightPlus (Root)"
+            if (signingConfigs.findByName('moonlightplus')) {
+                signingConfig signingConfigs.moonlightplus
+            }
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
