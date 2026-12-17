@@ -25,7 +25,8 @@ public class StreamViewport {
     public enum Mode { FIT, FILL_HEIGHT }
 
     // Fraction of the visible area kept as a margin before the view starts to follow the cursor
-    private static final float FOLLOW_MARGIN = 0.15f;
+    // (0.15 = central zone of 70%; 0.5 = the cursor always stays at the center)
+    private float followMargin = 0.15f;
     // Ignore "keyboard" heights smaller than this fraction of the screen (nav bar, gesture bar)
     private static final float MIN_IME_FRACTION = 0.15f;
 
@@ -92,6 +93,12 @@ public class StreamViewport {
     public void setBottomBar(View bar) {
         this.bottomBar = bar;
         onContainerMaybeChanged();
+    }
+
+    /** Size of the central zone in which the cursor moves without panning (0 = always centered). */
+    public void setCentralZone(float fraction) {
+        fraction = Math.max(0f, Math.min(fraction, 0.95f));
+        followMargin = (1.0f - fraction) / 2.0f;
     }
 
     public Mode getMode() {
@@ -263,8 +270,8 @@ public class StreamViewport {
         applyTranslation(availW, availH);
     }
 
-    private static float followAxis(float t, float posInView, int availSize) {
-        float margin = availSize * FOLLOW_MARGIN;
+    private float followAxis(float t, float posInView, int availSize) {
+        float margin = availSize * followMargin;
         float onScreen = t + posInView;
         if (onScreen < margin) {
             t += margin - onScreen;

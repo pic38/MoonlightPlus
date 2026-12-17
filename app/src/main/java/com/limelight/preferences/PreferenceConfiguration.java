@@ -95,9 +95,14 @@ public class PreferenceConfiguration {
     // MoonlightPlus: trackpad cursor speed (percent) and what a two-finger pinch does
     private static final String TRACKPAD_SENSITIVITY_PREF_STRING = "seekbar_trackpad_sensitivity";
     private static final int DEFAULT_TRACKPAD_SENSITIVITY = 100;
-    private static final String PINCH_ACTION_PREF_STRING = "list_pinch_action";
-    public static final String PINCH_ACTION_ZOOM_VIEW = "zoom_view";
-    public static final String PINCH_ACTION_WHEEL = "wheel";
+    // MoonlightPlus: touch gesture preset (built-in or custom slot)
+    public static final String GESTURE_PRESET_PREF_STRING = "list_gesture_preset";
+    // MoonlightPlus: how the view follows the cursor
+    private static final String CURSOR_FOLLOW_PREF_STRING = "list_cursor_follow";
+    public static final String CURSOR_FOLLOW_ZONE = "zone";
+    public static final String CURSOR_FOLLOW_CENTER = "center";
+    private static final String CENTER_ZONE_PREF_STRING = "seekbar_center_zone";
+    private static final int DEFAULT_CENTER_ZONE = 70;
     private static final boolean DEFAULT_SOPS = true;
     private static final boolean DEFAULT_DISABLE_TOASTS = false;
     private static final boolean DEFAULT_HOST_AUDIO = false;
@@ -160,7 +165,9 @@ public class PreferenceConfiguration {
     public boolean keyBar;
     public String customShortcuts;
     public int trackpadSensitivity;
-    public String pinchAction;
+    public String gesturePreset;
+    public String cursorFollow;
+    public int centerZonePercent;
     public String language;
     public boolean smallIconMode, multiController, usbDriver, flipFaceButtons;
     public boolean onscreenController;
@@ -612,7 +619,10 @@ public class PreferenceConfiguration {
         config.smoothScaling = prefs.getBoolean(SMOOTH_SCALING_PREF_STRING, DEFAULT_SMOOTH_SCALING);
         config.keyBar = prefs.getBoolean(KEY_BAR_PREF_STRING, DEFAULT_KEY_BAR);
         config.trackpadSensitivity = prefs.getInt(TRACKPAD_SENSITIVITY_PREF_STRING, DEFAULT_TRACKPAD_SENSITIVITY);
-        config.pinchAction = prefs.getString(PINCH_ACTION_PREF_STRING, PINCH_ACTION_ZOOM_VIEW);
+        config.gesturePreset = prefs.getString(GESTURE_PRESET_PREF_STRING,
+                com.limelight.binding.input.touch.GesturePreset.DEFAULT_PRESET);
+        config.cursorFollow = prefs.getString(CURSOR_FOLLOW_PREF_STRING, CURSOR_FOLLOW_ZONE);
+        config.centerZonePercent = prefs.getInt(CENTER_ZONE_PREF_STRING, DEFAULT_CENTER_ZONE);
         config.customShortcuts = prefs.getString(CUSTOM_SHORTCUTS_PREF_STRING,
                 context.getString(com.limelight.R.string.default_custom_shortcuts));
         config.playHostAudio = prefs.getBoolean(HOST_AUDIO_PREF_STRING, DEFAULT_HOST_AUDIO);

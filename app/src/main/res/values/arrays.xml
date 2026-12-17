@@ -135,12 +135,96 @@
         <item>fit</item>
     </string-array>
     <string-array name="pinch_action_names">
+        <item>@string/action_none</item>
         <item>@string/pinch_action_zoom_view</item>
         <item>@string/pinch_action_wheel</item>
     </string-array>
     <string-array name="pinch_action_values" translatable="false">
+        <item>none</item>
         <item>zoom_view</item>
         <item>wheel</item>
+    </string-array>
+    <string-array name="cursor_follow_names">
+        <item>@string/cursor_follow_zone</item>
+        <item>@string/cursor_follow_center</item>
+    </string-array>
+    <string-array name="cursor_follow_values" translatable="false">
+        <item>zone</item>
+        <item>center</item>
+    </string-array>
+    <string-array name="gesture_preset_names">
+        <item>@string/preset_moonlight</item>
+        <item>@string/preset_resting</item>
+        <item>@string/preset_classic</item>
+        <item>@string/preset_custom1</item>
+        <item>@string/preset_custom2</item>
+        <item>@string/preset_custom3</item>
+    </string-array>
+    <string-array name="gesture_preset_values" translatable="false">
+        <item>moonlight</item>
+        <item>resting</item>
+        <item>classic</item>
+        <item>custom1</item>
+        <item>custom2</item>
+        <item>custom3</item>
+    </string-array>
+    <string-array name="custom_slot_names">
+        <item>@string/preset_custom1</item>
+        <item>@string/preset_custom2</item>
+        <item>@string/preset_custom3</item>
+    </string-array>
+    <string-array name="custom_slot_values" translatable="false">
+        <item>custom1</item>
+        <item>custom2</item>
+        <item>custom3</item>
+    </string-array>
+    <string-array name="builtin_preset_names">
+        <item>@string/preset_moonlight</item>
+        <item>@string/preset_resting</item>
+        <item>@string/preset_classic</item>
+    </string-array>
+    <string-array name="builtin_preset_values" translatable="false">
+        <item>moonlight</item>
+        <item>resting</item>
+        <item>classic</item>
+    </string-array>
+    <string-array name="click_action_names">
+        <item>@string/action_none</item>
+        <item>@string/action_left</item>
+        <item>@string/action_right</item>
+        <item>@string/action_middle</item>
+        <item>@string/action_back</item>
+        <item>@string/action_forward</item>
+        <item>@string/action_keyboard</item>
+    </string-array>
+    <string-array name="click_action_values" translatable="false">
+        <item>none</item>
+        <item>left</item>
+        <item>right</item>
+        <item>middle</item>
+        <item>back</item>
+        <item>forward</item>
+        <item>keyboard</item>
+    </string-array>
+    <string-array name="drag_action_names">
+        <item>@string/action_none_cursor</item>
+        <item>@string/action_left</item>
+        <item>@string/action_right</item>
+        <item>@string/action_middle</item>
+    </string-array>
+    <string-array name="drag_action_values" translatable="false">
+        <item>none</item>
+        <item>left</item>
+        <item>right</item>
+        <item>middle</item>
+    </string-array>
+    <string-array name="scroll_action_names">
+        <item>@string/action_none</item>
+        <item>@string/action_scroll</item>
+    </string-array>
+    <string-array name="scroll_action_values" translatable="false">
+        <item>none</item>
+        <item>scroll</item>
     </string-array>
     <string-array name="video_frame_pacing_names">
         <item>@string/pacing_latency</item>

@@ -1,5 +1,18 @@
 package com.limelight.preferences;
 
+import android.preference.PreferenceGroup;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.ListView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -63,8 +76,68 @@ public class StreamSettings extends Activity {
         UiHelper.setLocale(this);
 
         setContentView(R.layout.activity_stream_settings);
+        setupSearch();
 
         UiHelper.notifyNewRootView(this);
+    }
+
+    // MoonlightPlus: settings search
+    private void setupSearch() {
+        final EditText searchField = findViewById(R.id.settings_search);
+        final ListView resultsView = findViewById(R.id.settings_search_results);
+        final View emptyView = findViewById(R.id.settings_search_empty);
+        final View settingsView = findViewById(R.id.stream_settings);
+        final List<SettingsSearch.Result> results = new ArrayList<>();
+        final ArrayAdapter<SettingsSearch.Result> adapter = new ArrayAdapter<SettingsSearch.Result>(
+                this, android.R.layout.simple_list_item_2, android.R.id.text1, results) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                View v = super.getView(position, convertView, parent);
+                SettingsSearch.Result r = getItem(position);
+                ((TextView) v.findViewById(android.R.id.text1)).setText(r.title);
+                ((TextView) v.findViewById(android.R.id.text2)).setText(r.location);
+                return v;
+            }
+        };
+        resultsView.setAdapter(adapter);
+
+        searchField.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                PreferenceFragment fragment = (PreferenceFragment) getFragmentManager().findFragmentById(R.id.stream_settings);
+                String query = s.toString().trim();
+                results.clear();
+                if (!query.isEmpty() && fragment != null && fragment.getPreferenceScreen() != null) {
+                    results.addAll(SettingsSearch.search(fragment.getPreferenceScreen(), query));
+                }
+                adapter.notifyDataSetChanged();
+                boolean searching = !query.isEmpty();
+                resultsView.setVisibility(searching && !results.isEmpty() ? View.VISIBLE : View.GONE);
+                emptyView.setVisibility(searching && results.isEmpty() ? View.VISIBLE : View.GONE);
+                settingsView.setVisibility(searching ? View.INVISIBLE : View.VISIBLE);
+            }
+        });
+
+        resultsView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                SettingsSearch.Result result = results.get(position);
+                PreferenceFragment fragment = (PreferenceFragment) getFragmentManager().findFragmentById(R.id.stream_settings);
+                searchField.setText("");
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                imm.hideSoftInputFromWindow(searchField.getWindowToken(), 0);
+                searchField.clearFocus();
+                if (fragment != null && fragment.getPreferenceScreen() != null) {
+                    SettingsSearch.open(fragment.getPreferenceScreen(), result);
+                }
+            }
+        });
     }
 
     @Override
@@ -119,6 +192,23 @@ public class StreamSettings extends Activity {
                 startActivity(intent, null);
             }
         }
+    }
+
+    // MoonlightPlus: remove a preference wherever it is in the nested screens
+    static boolean removeRecursive(PreferenceGroup group, Preference target) {
+        if (target == null) {
+            return false;
+        }
+        if (group.removePreference(target)) {
+            return true;
+        }
+        for (int i = 0; i < group.getPreferenceCount(); i++) {
+            Preference p = group.getPreference(i);
+            if (p instanceof PreferenceGroup && removeRecursive((PreferenceGroup) p, target)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static class SettingsFragment extends PreferenceFragment {
@@ -277,11 +367,13 @@ public class StreamSettings extends Activity {
             addPreferencesFromResource(R.xml.preferences);
             PreferenceScreen screen = getPreferenceScreen();
 
+            // MoonlightPlus: custom gesture preset editor
+            GesturePresetEditor.bind(this);
+
             // hide on-screen controls category on non touch screen devices
             if (!getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_onscreen_controls");
-                screen.removePreference(category);
+                // MoonlightPlus: the category now lives in its own sub screen
+                removeRecursive(screen, findPreference("screen_onscreen_controls"));
             }
 
             // Hide remote desktop mouse mode on pre-Oreo (which doesn't have pointer capture)

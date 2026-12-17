@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -16,25 +17,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * MoonlightPlus: touchscreen-as-trackpad gestures. "Resting fingers choose the button":
+ * MoonlightPlus: touchscreen-as-trackpad gestures, driven by a {@link GesturePreset}.
  *
- * TAP
- *   1 finger taps ................ left click (double tap = double click)
- *   1 resting + 1 taps ........... right click
- *   2 resting + 1 taps ........... middle click
- *   2 fingers tap together ....... right click
- *   3 fingers tap together ....... toggle soft keyboard
- * DRAG (button held)
- *   double tap, keep 2nd down .... left
- *   1 resting + 1 moves .......... right
- *   2 resting + 1 moves .......... middle
- * OTHER
- *   1 finger moves ............... cursor
- *   2 fingers move together ...... scroll (vertical and horizontal)
- *   2 fingers spread/pinch ....... zoom the stream view, or mouse wheel (setting)
+ * Recognized gestures (see GesturePreset for their names):
+ *  - 1 finger: move = cursor, tap, double tap held + drag, long press, long press + drag
+ *  - 1 or 2 resting fingers + another finger: tap, drag, double tap held + drag
+ *  - 2 or 3 fingers tapping together
+ *  - 2 fingers moving together (scroll) or spreading (pinch)
  *
- * A finger that moves the cursor keeps doing so while another finger taps, so
- * "move with one finger, tap with another" gives a right click at the cursor.
+ * A finger is "resting" once it has stayed down for a tap duration; a finger that moves the
+ * cursor keeps doing so while another finger taps.
  */
 public class TrackpadGestures {
     public interface Host {
@@ -44,18 +36,20 @@ public class TrackpadGestures {
     }
 
     private static final int TAP_MS = 250;
+    private static final int LONG_PRESS_MS = 500;
     private static final int DOUBLE_TAP_MS = 300;
     private static final int SIMULTANEOUS_MS = 120;
     private static final int CLICK_UP_DELAY_MS = 60;
 
     private static final float SLOP_DP = 8;          // movement that cancels a tap
-    private static final float DECIDE_DP = 24;       // movement needed to pick a 2-finger gesture
+    private static final float DECIDE_DP = 24;       // movement needed to pick a multi-finger gesture
     private static final float DOUBLE_TAP_DIST_DP = 48;
     private static final float SCROLL_DP_PER_NOTCH = 15;
     private static final float PINCH_DP_PER_NOTCH = 20;
 
     private static final int MODE_NONE = 0, MODE_CURSOR = 1, MODE_DOUBLE_TAP = 2,
-            MODE_DRAG = 3, MODE_SCROLL = 4, MODE_PINCH = 5;
+            MODE_DRAG = 3, MODE_SCROLL = 4, MODE_PINCH = 5, MODE_REST_DOUBLE_TAP = 6,
+            MODE_LONG_PRESSED = 7;
 
     private static class Finger {
         int id;
@@ -73,7 +67,7 @@ public class TrackpadGestures {
     private final View geomView;
     private final int referenceWidth, referenceHeight;
     private final float sensitivity;
-    private final boolean pinchSendsWheel;
+    private final GesturePreset preset;
     private final Host host;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final float density;
@@ -82,6 +76,7 @@ public class TrackpadGestures {
     private int mode = MODE_NONE;
     private Finger driver;
     private byte dragButton;
+    private boolean dragHasButton;
 
     // Per gesture (first finger down -> last finger up)
     private int maxFingers;
@@ -90,14 +85,26 @@ public class TrackpadGestures {
 
     private long lastTapUpTime;
     private float lastTapX, lastTapY;
+    private long lastRestTapUpTime;
+    private float lastRestTapX, lastRestTapY;
 
     private float startSpan, startCx, startCy, lastSpan, lastCx, lastCy, startZoom;
     private float relAccX, relAccY, scrollAccX, scrollAccY, wheelAcc;
 
+    private final Runnable longPressRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (mode == MODE_CURSOR && fingers.size() == 1 && driver != null && !driver.everMoved) {
+                mode = MODE_LONG_PRESSED;
+                geomView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            }
+        }
+    };
+
     public TrackpadGestures(Context context, NvConnection conn, VirtualCursor virtualCursor,
                             StreamViewport viewport, View geomView,
                             int referenceWidth, int referenceHeight,
-                            float sensitivity, boolean pinchSendsWheel, Host host) {
+                            float sensitivity, GesturePreset preset, Host host) {
         this.conn = conn;
         this.virtualCursor = virtualCursor;
         this.viewport = viewport;
@@ -105,7 +112,7 @@ public class TrackpadGestures {
         this.referenceWidth = referenceWidth;
         this.referenceHeight = referenceHeight;
         this.sensitivity = sensitivity;
-        this.pinchSendsWheel = pinchSendsWheel || viewport == null;
+        this.preset = preset;
         this.host = host;
         this.density = context.getResources().getDisplayMetrics().density;
     }
@@ -137,7 +144,66 @@ public class TrackpadGestures {
         }
     }
 
-    // ---- output helpers ----
+    // ---- actions ----
+
+    private static byte buttonOf(String action) {
+        switch (action) {
+            case GesturePreset.LEFT: return MouseButtonPacket.BUTTON_LEFT;
+            case GesturePreset.RIGHT: return MouseButtonPacket.BUTTON_RIGHT;
+            case GesturePreset.MIDDLE: return MouseButtonPacket.BUTTON_MIDDLE;
+            case GesturePreset.BACK: return MouseButtonPacket.BUTTON_X1;
+            case GesturePreset.FORWARD: return MouseButtonPacket.BUTTON_X2;
+            default: return 0;
+        }
+    }
+
+    /** Performs a tap-type action. Returns true if something was done. */
+    private boolean doTapAction(String gesture) {
+        String action = preset.get(gesture);
+        if (GesturePreset.KEYBOARD.equals(action)) {
+            host.toggleKeyboard();
+            return true;
+        }
+        final byte button = buttonOf(action);
+        if (button == 0) {
+            return false;
+        }
+        conn.sendMouseButtonDown(button);
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                conn.sendMouseButtonUp(button);
+                host.onMouseActionDone();
+            }
+        }, CLICK_UP_DELAY_MS);
+        return true;
+    }
+
+    private boolean hasAction(String gesture) {
+        return !GesturePreset.NONE.equals(preset.get(gesture));
+    }
+
+    /** Starts a drag-type gesture. With action "none", the mover just moves the cursor. */
+    private void startDrag(Finger mover, String gesture) {
+        mode = MODE_DRAG;
+        driver = mover;
+        gestureActed = true;
+        dragButton = buttonOf(preset.get(gesture));
+        dragHasButton = dragButton != 0;
+        if (dragHasButton) {
+            conn.sendMouseButtonDown(dragButton);
+        }
+    }
+
+    private void endDrag() {
+        if (dragHasButton) {
+            conn.sendMouseButtonUp(dragButton);
+            host.onMouseActionDone();
+        }
+        dragHasButton = false;
+        mode = MODE_NONE;
+        driver = null;
+    }
 
     private void moveCursor(float dx, float dy) {
         dx *= sensitivity;
@@ -160,32 +226,6 @@ public class TrackpadGestures {
         }
     }
 
-    private void click(final byte button) {
-        conn.sendMouseButtonDown(button);
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                conn.sendMouseButtonUp(button);
-                host.onMouseActionDone();
-            }
-        }, CLICK_UP_DELAY_MS);
-    }
-
-    private void startDrag(Finger mover, byte button) {
-        mode = MODE_DRAG;
-        driver = mover;
-        dragButton = button;
-        gestureActed = true;
-        conn.sendMouseButtonDown(button);
-    }
-
-    private void endDrag() {
-        conn.sendMouseButtonUp(dragButton);
-        host.onMouseActionDone();
-        mode = MODE_NONE;
-        driver = null;
-    }
-
     private void scroll(float dx, float dy) {
         float perNotch = SCROLL_DP_PER_NOTCH * density;
         // Content follows the finger
@@ -206,35 +246,49 @@ public class TrackpadGestures {
 
     public void onTouchEvent(MotionEvent event) {
         long now = event.getEventTime();
-        int action = event.getActionMasked();
 
-        switch (action) {
+        switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                handler.removeCallbacks(longPressRunnable);
                 fingers.clear();
                 Finger f = addFinger(event, event.getActionIndex(), now);
                 maxFingers = 1;
                 gestureActed = false;
                 allTaps = true;
                 driver = f;
-                if (now - lastTapUpTime < DOUBLE_TAP_MS &&
+                if (hasAction(GesturePreset.TAP_HOLD_DRAG1) &&
+                        now - lastTapUpTime < DOUBLE_TAP_MS &&
                         dist(f.x, f.y, lastTapX, lastTapY) < DOUBLE_TAP_DIST_DP * density) {
                     mode = MODE_DOUBLE_TAP;
                 }
                 else {
                     mode = MODE_CURSOR;
+                    if (hasAction(GesturePreset.LONG_PRESS) || hasAction(GesturePreset.LONG_PRESS_DRAG)) {
+                        handler.postDelayed(longPressRunnable, LONG_PRESS_MS);
+                    }
                 }
                 break;
             }
 
             case MotionEvent.ACTION_POINTER_DOWN: {
-                addFinger(event, event.getActionIndex(), now);
+                handler.removeCallbacks(longPressRunnable);
+                Finger f = addFinger(event, event.getActionIndex(), now);
                 maxFingers = Math.max(maxFingers, fingers.size());
                 if (mode == MODE_DRAG) {
                     // Extra fingers during a drag are ignored
                     break;
                 }
-                mode = MODE_NONE;
                 rebasePhase();
+                // Resting finger + double tap with the other finger
+                if (fingers.size() == 2 && hasAction(GesturePreset.REST1_TAP_HOLD_DRAG) &&
+                        now - lastRestTapUpTime < DOUBLE_TAP_MS &&
+                        dist(f.x, f.y, lastRestTapX, lastRestTapY) < DOUBLE_TAP_DIST_DP * density) {
+                    mode = MODE_REST_DOUBLE_TAP;
+                    driver = f;
+                }
+                else {
+                    mode = MODE_NONE;
+                }
                 break;
             }
 
@@ -273,8 +327,8 @@ public class TrackpadGestures {
     private void onMove(MotionEvent event, long now) {
         float slop = SLOP_DP * density;
         float driverDx = 0, driverDy = 0;
-        Finger moved1 = null;
-        float moved1Dx = 0, moved1Dy = 0;
+        Finger lastMover = null;
+        float lastMoverDx = 0, lastMoverDy = 0;
 
         for (int i = 0; i < event.getPointerCount(); i++) {
             Finger f = find(event.getPointerId(i));
@@ -296,23 +350,38 @@ public class TrackpadGestures {
                 driverDy = dy;
             }
             if (f.phaseMoved && (dx != 0 || dy != 0)) {
-                moved1 = f;
-                moved1Dx = dx;
-                moved1Dy = dy;
+                lastMover = f;
+                lastMoverDx = dx;
+                lastMoverDy = dy;
             }
         }
 
         switch (mode) {
             case MODE_CURSOR:
                 if (driver != null && driver.everMoved) {
+                    handler.removeCallbacks(longPressRunnable);
+                    moveCursor(driverDx, driverDy);
+                }
+                break;
+
+            case MODE_LONG_PRESSED:
+                if (driver != null && driver.everMoved) {
+                    // Long press then move: drag with the long-press-drag action
+                    startDrag(driver, GesturePreset.LONG_PRESS_DRAG);
                     moveCursor(driverDx, driverDy);
                 }
                 break;
 
             case MODE_DOUBLE_TAP:
                 if (driver != null && driver.everMoved) {
-                    // Double tap and drag: left button held
-                    startDrag(driver, MouseButtonPacket.BUTTON_LEFT);
+                    startDrag(driver, GesturePreset.TAP_HOLD_DRAG1);
+                    moveCursor(driverDx, driverDy);
+                }
+                break;
+
+            case MODE_REST_DOUBLE_TAP:
+                if (driver != null && driver.everMoved) {
+                    startDrag(driver, GesturePreset.REST1_TAP_HOLD_DRAG);
                     moveCursor(driverDx, driverDy);
                 }
                 break;
@@ -333,7 +402,7 @@ public class TrackpadGestures {
             case MODE_PINCH: {
                 Finger a = fingers.get(0), b = fingers.get(1);
                 float span = dist(a.x, a.y, b.x, b.y);
-                if (pinchSendsWheel) {
+                if (GesturePreset.WHEEL.equals(preset.get(GesturePreset.PINCH))) {
                     wheelAcc += (span - lastSpan) / (PINCH_DP_PER_NOTCH * density) * 120;
                     int iw = (int) wheelAcc;
                     if (iw != 0) {
@@ -341,7 +410,7 @@ public class TrackpadGestures {
                         conn.sendMouseHighResScroll((short) iw);
                     }
                 }
-                else if (startSpan > 0) {
+                else if (viewport != null && startSpan > 0) {
                     viewport.setZoom(startZoom * span / startSpan);
                 }
                 lastSpan = span;
@@ -349,7 +418,7 @@ public class TrackpadGestures {
             }
 
             case MODE_NONE:
-                decideMultiFinger(now, moved1, moved1Dx, moved1Dy);
+                decideMultiFinger(now, lastMover, lastMoverDx, lastMoverDy);
                 break;
         }
     }
@@ -371,13 +440,17 @@ public class TrackpadGestures {
             Finger a = fingers.get(0), b = fingers.get(1);
             float span = dist(a.x, a.y, b.x, b.y);
             float cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-            if (Math.abs(span - startSpan) > decide) {
+            String pinch = preset.get(GesturePreset.PINCH);
+            boolean pinchEnabled = GesturePreset.WHEEL.equals(pinch) ||
+                    (GesturePreset.ZOOM_VIEW.equals(pinch) && viewport != null);
+
+            if (pinchEnabled && Math.abs(span - startSpan) > decide) {
                 mode = MODE_PINCH;
                 gestureActed = true;
                 lastSpan = span;
                 startSpan = span;
                 wheelAcc = 0;
-                if (!pinchSendsWheel) {
+                if (viewport != null) {
                     startZoom = viewport.getZoom();
                     if (virtualCursor == null && geomView.getWidth() > 0 && geomView.getHeight() > 0) {
                         viewport.setFocus((cx - geomView.getX()) / geomView.getWidth(),
@@ -385,7 +458,7 @@ public class TrackpadGestures {
                     }
                 }
             }
-            else if (dist(startCx, startCy, cx, cy) > decide) {
+            else if (hasAction(GesturePreset.TWO_MOVE) && dist(startCx, startCy, cx, cy) > decide) {
                 mode = MODE_SCROLL;
                 gestureActed = true;
                 lastCx = cx;
@@ -414,7 +487,7 @@ public class TrackpadGestures {
                 // Wait for a clear move so a 2-finger scroll that starts unevenly isn't taken for a drag
                 if (dist(m.phaseX, m.phaseY, m.x, m.y) > decide) {
                     int resting = fingers.size() - 1;
-                    startDrag(m, resting == 1 ? MouseButtonPacket.BUTTON_RIGHT : MouseButtonPacket.BUTTON_MIDDLE);
+                    startDrag(m, resting == 1 ? GesturePreset.REST1_DRAG : GesturePreset.REST2_DRAG);
                 }
             }
             else if (m == mover) {
@@ -425,6 +498,7 @@ public class TrackpadGestures {
     }
 
     private void onFingerUp(int pointerId, long now) {
+        handler.removeCallbacks(longPressRunnable);
         Finger f = find(pointerId);
         if (f == null) {
             return;
@@ -439,15 +513,20 @@ public class TrackpadGestures {
 
         switch (mode) {
             case MODE_DRAG:
-                if (f == driver || fingers.size() < 1 || isRestingFinger(f)) {
-                    endDrag();
+                endDrag();
+                break;
+
+            case MODE_LONG_PRESSED:
+                // Long press released without moving
+                if (!f.everMoved && doTapAction(GesturePreset.LONG_PRESS)) {
+                    gestureActed = true;
                 }
+                mode = MODE_NONE;
                 break;
 
             case MODE_DOUBLE_TAP:
-                if (isTap) {
+                if (isTap && doTapAction(GesturePreset.TAP1)) {
                     // Second tap: double click
-                    click(MouseButtonPacket.BUTTON_LEFT);
                     gestureActed = true;
                 }
                 lastTapUpTime = 0;
@@ -455,8 +534,7 @@ public class TrackpadGestures {
                 break;
 
             case MODE_CURSOR:
-                if (isTap && maxFingers == 1) {
-                    click(MouseButtonPacket.BUTTON_LEFT);
+                if (isTap && maxFingers == 1 && doTapAction(GesturePreset.TAP1)) {
                     gestureActed = true;
                     lastTapUpTime = now;
                     lastTapX = f.downX;
@@ -470,6 +548,16 @@ public class TrackpadGestures {
                 mode = MODE_NONE;
                 break;
 
+            case MODE_REST_DOUBLE_TAP:
+                if (f == driver) {
+                    if (isTap && doTapAction(GesturePreset.REST1_TAP)) {
+                        gestureActed = true;
+                    }
+                    lastRestTapUpTime = 0;
+                }
+                mode = MODE_NONE;
+                break;
+
             case MODE_NONE:
                 if (isTap && !fingers.isEmpty()) {
                     long newestOther = 0;
@@ -477,9 +565,16 @@ public class TrackpadGestures {
                         newestOther = Math.max(newestOther, o.downTime);
                     }
                     if (f.downTime > newestOther + SIMULTANEOUS_MS) {
-                        // Tap while other fingers rest: the number of resting fingers picks the button
-                        click(fingers.size() == 1 ? MouseButtonPacket.BUTTON_RIGHT : MouseButtonPacket.BUTTON_MIDDLE);
-                        gestureActed = true;
+                        // Tap while other fingers rest
+                        String gesture = fingers.size() == 1 ? GesturePreset.REST1_TAP : GesturePreset.REST2_TAP;
+                        if (doTapAction(gesture)) {
+                            gestureActed = true;
+                        }
+                        if (fingers.size() == 1) {
+                            lastRestTapUpTime = now;
+                            lastRestTapX = f.downX;
+                            lastRestTapY = f.downY;
+                        }
                     }
                     // Otherwise the fingers tapped together: handled when all are up
                 }
@@ -489,10 +584,10 @@ public class TrackpadGestures {
         if (fingers.isEmpty()) {
             if (!gestureActed && allTaps && maxFingers >= 2) {
                 if (maxFingers == 2) {
-                    click(MouseButtonPacket.BUTTON_RIGHT);
+                    doTapAction(GesturePreset.TAP2);
                 }
                 else if (maxFingers == 3) {
-                    host.toggleKeyboard();
+                    doTapAction(GesturePreset.TAP3);
                 }
             }
             mode = MODE_NONE;
@@ -501,7 +596,7 @@ public class TrackpadGestures {
         else if (mode != MODE_DRAG) {
             rebasePhase();
             if (fingers.size() == 1) {
-                // The remaining finger moves the cursor
+                // The remaining finger moves the cursor (it may become a resting finger again)
                 mode = MODE_CURSOR;
                 driver = fingers.get(0);
             }
@@ -511,13 +606,8 @@ public class TrackpadGestures {
         }
     }
 
-    private boolean isRestingFinger(Finger f) {
-        // During a drag every finger except the driver and late extra fingers is resting.
-        // Simplification: any finger lifting other than an extra finger ends the drag.
-        return f != driver;
-    }
-
     public void cancel() {
+        handler.removeCallbacks(longPressRunnable);
         if (mode == MODE_DRAG) {
             endDrag();
         }
@@ -525,5 +615,6 @@ public class TrackpadGestures {
         mode = MODE_NONE;
         driver = null;
         lastTapUpTime = 0;
+        lastRestTapUpTime = 0;
     }
 }

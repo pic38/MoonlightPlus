@@ -10,6 +10,7 @@ import com.limelight.binding.input.capture.InputCaptureProvider;
 import com.limelight.binding.input.touch.AbsoluteTouchContext;
 import com.limelight.binding.input.touch.RelativeTouchContext;
 import com.limelight.binding.input.touch.TrackpadGestures;
+import com.limelight.binding.input.touch.GesturePreset;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.binding.input.evdev.EvdevListener;
 import com.limelight.binding.input.touch.TouchContext;
@@ -543,7 +544,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             trackpadGestures = new TrackpadGestures(this, conn, virtualCursor, viewport, geomView,
                     REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
                     prefConfig.trackpadSensitivity / 100.0f,
-                    PreferenceConfiguration.PINCH_ACTION_WHEEL.equals(prefConfig.pinchAction),
+                    GesturePreset.load(android.preference.PreferenceManager.getDefaultSharedPreferences(this),
+                            prefConfig.gesturePreset),
                     new TrackpadGestures.Host() {
                         @Override
                         public void toggleKeyboard() {
@@ -1060,6 +1062,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             viewport = new StreamViewport(geomView, prefConfig.width, prefConfig.height,
                     PreferenceConfiguration.DISPLAY_MODE_FIT.equals(prefConfig.displayMode) ?
                             StreamViewport.Mode.FIT : StreamViewport.Mode.FILL_HEIGHT);
+            viewport.setCentralZone(PreferenceConfiguration.CURSOR_FOLLOW_CENTER.equals(prefConfig.cursorFollow) ?
+                    0f : prefConfig.centerZonePercent / 100.0f);
         }
 
         // Set the desired refresh rate that will get passed into setFrameRate() later
