@@ -139,6 +139,13 @@
     <string name="title_custom_shortcuts">Raccourcis personnalisés</string>
     <string name="summary_custom_shortcuts">Affichés dans la barre de touches avec le bouton ★</string>
     <string name="dialog_custom_shortcuts">Un raccourci par ligne, avec un nom facultatif : \"Copier = Ctrl+C\". Touches : Ctrl, Alt, AltGr, Maj, Super, Tab, Échap, Entrée, Espace, Retour, Suppr, Inser, Début, Fin, PgPréc, PgSuiv, Gauche, Droite, Haut, Bas, Impr, F1-F12, A-Z, 0-9, - = + , . /</string>
+    <string name="title_trackpad_sensitivity">Vitesse du curseur (trackpad)</string>
+    <string name="summary_trackpad_sensitivity">100 % = le curseur suit le doigt. Plus bas pour la précision.</string>
+    <string name="suffix_trackpad_sensitivity">%</string>
+    <string name="title_pinch_action">Pincement à deux doigts</string>
+    <string name="summary_pinch_action">Zoomer dans l\'image du stream, ou envoyer la molette au PC (zoom dans un logiciel de CAO)</string>
+    <string name="pinch_action_zoom_view">Zoomer l\'image</string>
+    <string name="pinch_action_wheel">Molette (PC)</string>
     <string name="title_checkbox_smooth_scaling">Lisser les pixels</string>
     <string name="summary_checkbox_smooth_scaling">Désactivé : pixels nets quand l\'image est agrandie ou zoomée (pincement à deux doigts). Activé : image lissée, comme dans Moonlight d\'origine. Toujours lissé en HDR.</string>
     <string name="orientation_landscape">Paysage</string>

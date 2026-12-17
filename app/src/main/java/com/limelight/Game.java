@@ -9,6 +9,7 @@ import com.limelight.binding.input.capture.InputCaptureManager;
 import com.limelight.binding.input.capture.InputCaptureProvider;
 import com.limelight.binding.input.touch.AbsoluteTouchContext;
 import com.limelight.binding.input.touch.RelativeTouchContext;
+import com.limelight.binding.input.touch.TrackpadGestures;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.binding.input.evdev.EvdevListener;
 import com.limelight.binding.input.touch.TouchContext;
@@ -111,6 +112,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private boolean useVideoScaler;
     private VideoScaler videoScaler;
     private KeyBar keyBar;
+    private TrackpadGestures trackpadGestures;
 
     // MoonlightPlus: pinch to zoom
     private static final int PINCH_NONE = 0, PINCH_UNDECIDED = 1, PINCH_ZOOMING = 2, PINCH_SCROLLING = 3;
@@ -534,6 +536,27 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 relativeContext.setVirtualCursor(virtualCursor);
                 touchContextMap[i] = relativeContext;
             }
+        }
+
+        // MoonlightPlus: trackpad gestures ("resting fingers choose the button")
+        if (prefConfig.touchscreenTrackpad) {
+            trackpadGestures = new TrackpadGestures(this, conn, virtualCursor, viewport, geomView,
+                    REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
+                    prefConfig.trackpadSensitivity / 100.0f,
+                    PreferenceConfiguration.PINCH_ACTION_WHEEL.equals(prefConfig.pinchAction),
+                    new TrackpadGestures.Host() {
+                        @Override
+                        public void toggleKeyboard() {
+                            Game.this.toggleKeyboard();
+                        }
+
+                        @Override
+                        public void onMouseActionDone() {
+                            if (keyBar != null) {
+                                keyBar.onNonModifierKeyUp();
+                            }
+                        }
+                    });
         }
 
         // MoonlightPlus: always-visible key bar
@@ -2121,6 +2144,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 int eventX = (int)(event.getX(actionIndex) + xOffset);
                 int eventY = (int)(event.getY(actionIndex) + yOffset);
+
+                // MoonlightPlus: trackpad mode uses its own gesture engine
+                if (trackpadGestures != null) {
+                    trackpadGestures.onTouchEvent(event);
+                    return true;
+                }
 
                 // MoonlightPlus: two-finger pinch zooms, two-finger parallel move still scrolls
                 if (viewport != null && handlePinch(event)) {

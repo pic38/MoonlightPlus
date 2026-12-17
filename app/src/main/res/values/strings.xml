@@ -168,6 +168,13 @@
     <string name="title_custom_shortcuts">Custom shortcuts</string>
     <string name="summary_custom_shortcuts">Shown in the key bar with the ★ button</string>
     <string name="dialog_custom_shortcuts">One shortcut per line, optionally named: \"Copy = Ctrl+C\". Keys: Ctrl, Alt, AltGr, Shift, Super, Tab, Esc, Enter, Space, Backspace, Del, Insert, Home, End, PgUp, PgDn, Left, Right, Up, Down, Print, F1-F12, A-Z, 0-9, - = + , . /</string>
+    <string name="title_trackpad_sensitivity">Trackpad cursor speed</string>
+    <string name="summary_trackpad_sensitivity">100% = the cursor follows the finger. Lower for precision.</string>
+    <string name="suffix_trackpad_sensitivity">%</string>
+    <string name="title_pinch_action">Two-finger pinch</string>
+    <string name="summary_pinch_action">Zoom the stream image, or send the mouse wheel to the PC (zoom in CAD software)</string>
+    <string name="pinch_action_zoom_view">Zoom the image</string>
+    <string name="pinch_action_wheel">Mouse wheel (PC)</string>
     <string name="title_checkbox_smooth_scaling">Smooth pixels</string>
     <string name="summary_checkbox_smooth_scaling">Off: sharp pixels when the image is enlarged or zoomed (pinch with two fingers). On: smoothed image, as in the original Moonlight. Always on with HDR.</string>
     <string name="orientation_landscape">Landscape</string>

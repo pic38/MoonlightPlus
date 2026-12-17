@@ -134,6 +134,14 @@
         <item>fill_height</item>
         <item>fit</item>
     </string-array>
+    <string-array name="pinch_action_names">
+        <item>@string/pinch_action_zoom_view</item>
+        <item>@string/pinch_action_wheel</item>
+    </string-array>
+    <string-array name="pinch_action_values" translatable="false">
+        <item>zoom_view</item>
+        <item>wheel</item>
+    </string-array>
     <string-array name="video_frame_pacing_names">
         <item>@string/pacing_latency</item>
         <item>@string/pacing_balanced</item>

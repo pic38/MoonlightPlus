@@ -92,6 +92,12 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_KEY_BAR = true;
     // MoonlightPlus: custom shortcuts of the key bar, one per line ("Label = Ctrl+C")
     private static final String CUSTOM_SHORTCUTS_PREF_STRING = "edit_custom_shortcuts";
+    // MoonlightPlus: trackpad cursor speed (percent) and what a two-finger pinch does
+    private static final String TRACKPAD_SENSITIVITY_PREF_STRING = "seekbar_trackpad_sensitivity";
+    private static final int DEFAULT_TRACKPAD_SENSITIVITY = 100;
+    private static final String PINCH_ACTION_PREF_STRING = "list_pinch_action";
+    public static final String PINCH_ACTION_ZOOM_VIEW = "zoom_view";
+    public static final String PINCH_ACTION_WHEEL = "wheel";
     private static final boolean DEFAULT_SOPS = true;
     private static final boolean DEFAULT_DISABLE_TOASTS = false;
     private static final boolean DEFAULT_HOST_AUDIO = false;
@@ -153,6 +159,8 @@ public class PreferenceConfiguration {
     public boolean smoothScaling;
     public boolean keyBar;
     public String customShortcuts;
+    public int trackpadSensitivity;
+    public String pinchAction;
     public String language;
     public boolean smallIconMode, multiController, usbDriver, flipFaceButtons;
     public boolean onscreenController;
@@ -603,6 +611,8 @@ public class PreferenceConfiguration {
         config.displayMode = prefs.getString(DISPLAY_MODE_PREF_STRING, DEFAULT_DISPLAY_MODE);
         config.smoothScaling = prefs.getBoolean(SMOOTH_SCALING_PREF_STRING, DEFAULT_SMOOTH_SCALING);
         config.keyBar = prefs.getBoolean(KEY_BAR_PREF_STRING, DEFAULT_KEY_BAR);
+        config.trackpadSensitivity = prefs.getInt(TRACKPAD_SENSITIVITY_PREF_STRING, DEFAULT_TRACKPAD_SENSITIVITY);
+        config.pinchAction = prefs.getString(PINCH_ACTION_PREF_STRING, PINCH_ACTION_ZOOM_VIEW);
         config.customShortcuts = prefs.getString(CUSTOM_SHORTCUTS_PREF_STRING,
                 context.getString(com.limelight.R.string.default_custom_shortcuts));
         config.playHostAudio = prefs.getBoolean(HOST_AUDIO_PREF_STRING, DEFAULT_HOST_AUDIO);
