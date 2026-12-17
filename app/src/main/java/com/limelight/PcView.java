@@ -272,6 +272,9 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+    // MoonlightPlus: keep the PIN dialog visible if the user switches apps during pairing
+    private volatile boolean pairingInProgress;
+
     private void stopComputerUpdates(boolean wait) {
         if (managerBinder != null) {
             if (!runningPolling) {
@@ -322,7 +325,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     protected void onStop() {
         super.onStop();
 
-        Dialog.closeDialogs();
+        // MoonlightPlus: the pairing request keeps running in the background, so don't
+        // hide the PIN while the user goes to enter it elsewhere
+        if (!pairingInProgress) {
+            Dialog.closeDialogs();
+        }
     }
 
     @Override
@@ -423,6 +430,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     }
                     else {
                         final String pinStr = PairingManager.generatePinString();
+                        pairingInProgress = true;
 
                         // Spin the dialog off in a thread because it blocks
                         Dialog.displayDialog(PcView.this, getResources().getString(R.string.pair_pairing_title),
@@ -472,6 +480,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                     message = e.getMessage();
                 }
 
+                pairingInProgress = false;
                 Dialog.closeDialogs();
 
                 final String toastMessage = message;
