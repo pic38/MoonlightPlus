@@ -35,6 +35,7 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.util.Range;
 import android.view.Choreographer;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 
 public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements Choreographer.FrameCallback {
@@ -271,6 +272,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     public void setRenderTarget(SurfaceHolder renderTarget) {
         this.renderTarget = renderTarget;
+    }
+
+    // MoonlightPlus: decode into this surface instead of the holder's (GL scaler input)
+    private Surface renderSurfaceOverride;
+
+    public void setRenderSurfaceOverride(Surface surface) {
+        this.renderSurfaceOverride = surface;
     }
 
     public MediaCodecDecoderRenderer(Activity activity, PreferenceConfiguration prefs,
@@ -516,7 +524,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         LimeLog.info("Configuring with format: "+format);
 
-        videoDecoder.configure(format, renderTarget.getSurface(), null, 0);
+        videoDecoder.configure(format,
+                renderSurfaceOverride != null ? renderSurfaceOverride : renderTarget.getSurface(),
+                null, 0);
 
         configuredFormat = format;
 

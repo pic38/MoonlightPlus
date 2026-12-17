@@ -33,6 +33,7 @@ import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamView;
 import com.limelight.ui.StreamViewport;
 import com.limelight.ui.VirtualCursor;
+import com.limelight.ui.VideoScaler;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -71,6 +72,7 @@ import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.View.OnGenericMotionListener;
 import android.view.View.OnSystemUiVisibilityChangeListener;
 import android.view.View.OnTouchListener;
@@ -101,6 +103,16 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     // MoonlightPlus: stream placement (fill height, panning) and client-side cursor
     private StreamViewport viewport;
     private VirtualCursor virtualCursor;
+    // View matching the displayed stream rectangle (StreamView itself, or a placeholder when the
+    // GL scaler draws the video into a full-screen StreamView)
+    private View geomView;
+    private boolean useVideoScaler;
+    private VideoScaler videoScaler;
+
+    // MoonlightPlus: pinch to zoom
+    private static final int PINCH_NONE = 0, PINCH_UNDECIDED = 1, PINCH_ZOOMING = 2, PINCH_SCROLLING = 3;
+    private int pinchState = PINCH_NONE;
+    private float pinchStartSpan, pinchStartZoom, pinchStartCx, pinchStartCy;
     private long threeFingerDownTime = 0;
 
     private static final int REFERENCE_HORIZ_RES = 1280;
@@ -245,6 +257,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Listen for non-touch events on the game surface
         streamView = findViewById(R.id.surfaceView);
+        geomView = streamView;
         streamView.setOnGenericMotionListener(this);
         streamView.setOnKeyListener(this);
         streamView.setInputCallbacks(this);
@@ -509,12 +522,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Initialize touch contexts
         for (int i = 0; i < touchContextMap.length; i++) {
             if (!prefConfig.touchscreenTrackpad) {
-                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView);
+                touchContextMap[i] = new AbsoluteTouchContext(conn, i, geomView);
             }
             else {
                 RelativeTouchContext relativeContext = new RelativeTouchContext(conn, i,
                         REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
-                        streamView, prefConfig);
+                        geomView, prefConfig);
                 relativeContext.setVirtualCursor(virtualCursor);
                 touchContextMap[i] = relativeContext;
             }
@@ -974,10 +987,24 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             streamView.getHolder().setFixedSize(prefConfig.width, prefConfig.height);
         }
         else {
-            // MoonlightPlus: the viewport sizes and pans the StreamView. The surface buffer stays
-            // at the stream resolution, so a view larger than the screen doesn't need a huge buffer.
-            streamView.getHolder().setFixedSize(prefConfig.width, prefConfig.height);
-            viewport = new StreamViewport(streamView, prefConfig.width, prefConfig.height,
+            // MoonlightPlus: sharp pixels need our own GL scaling (SurfaceFlinger always filters).
+            // HDR output isn't supported by the GL path, so it keeps the direct path.
+            useVideoScaler = !prefConfig.smoothScaling && !prefConfig.enableHdr;
+            if (useVideoScaler) {
+                // The StreamView stays full-screen and the scaler draws the visible part of the
+                // stream into it. A transparent placeholder carries the stream geometry for input.
+                geomView = new View(this);
+                ViewGroup container = (ViewGroup) streamView.getParent();
+                container.addView(geomView, container.indexOfChild(streamView) + 1,
+                        new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            else {
+                // The viewport sizes and pans the StreamView. The surface buffer stays at the
+                // stream resolution, so a view larger than the screen doesn't need a huge buffer.
+                streamView.getHolder().setFixedSize(prefConfig.width, prefConfig.height);
+            }
+            viewport = new StreamViewport(geomView, prefConfig.width, prefConfig.height,
                     PreferenceConfiguration.DISPLAY_MODE_FIT.equals(prefConfig.displayMode) ?
                             StreamViewport.Mode.FIT : StreamViewport.Mode.FILL_HEIGHT);
         }
@@ -1058,6 +1085,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     protected void onDestroy() {
         super.onDestroy();
+
+        if (videoScaler != null) {
+            videoScaler.stop();
+            videoScaler = null;
+        }
 
         if (controllerHandler != null) {
             controllerHandler.destroy();
@@ -1574,19 +1606,19 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // For the containing background view, we must subtract the origin
         // of the StreamView to get video-relative coordinates.
-        if (view != streamView) {
-            normalizedX -= streamView.getX();
-            normalizedY -= streamView.getY();
+        if (view != geomView) {
+            normalizedX -= geomView.getX();
+            normalizedY -= geomView.getY();
         }
 
         normalizedX = Math.max(normalizedX, 0.0f);
         normalizedY = Math.max(normalizedY, 0.0f);
 
-        normalizedX = Math.min(normalizedX, streamView.getWidth());
-        normalizedY = Math.min(normalizedY, streamView.getHeight());
+        normalizedX = Math.min(normalizedX, geomView.getWidth());
+        normalizedY = Math.min(normalizedY, geomView.getHeight());
 
-        normalizedX /= streamView.getWidth();
-        normalizedY /= streamView.getHeight();
+        normalizedX /= geomView.getWidth();
+        normalizedY /= geomView.getHeight();
 
         return new float[] { normalizedX, normalizedY };
     }
@@ -1676,10 +1708,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         float[] contactAreaMinorCartesian = polarToCartesian(contactAreaMinor, (float)(orientation + (Math.PI / 2)));
 
         // Normalize the contact area to the stream view size
-        contactAreaMajorCartesian[0] = Math.min(Math.abs(contactAreaMajorCartesian[0]), streamView.getWidth()) / streamView.getWidth();
-        contactAreaMinorCartesian[0] = Math.min(Math.abs(contactAreaMinorCartesian[0]), streamView.getWidth()) / streamView.getWidth();
-        contactAreaMajorCartesian[1] = Math.min(Math.abs(contactAreaMajorCartesian[1]), streamView.getHeight()) / streamView.getHeight();
-        contactAreaMinorCartesian[1] = Math.min(Math.abs(contactAreaMinorCartesian[1]), streamView.getHeight()) / streamView.getHeight();
+        contactAreaMajorCartesian[0] = Math.min(Math.abs(contactAreaMajorCartesian[0]), geomView.getWidth()) / geomView.getWidth();
+        contactAreaMinorCartesian[0] = Math.min(Math.abs(contactAreaMinorCartesian[0]), geomView.getWidth()) / geomView.getWidth();
+        contactAreaMajorCartesian[1] = Math.min(Math.abs(contactAreaMajorCartesian[1]), geomView.getHeight()) / geomView.getHeight();
+        contactAreaMinorCartesian[1] = Math.min(Math.abs(contactAreaMinorCartesian[1]), geomView.getHeight()) / geomView.getHeight();
 
         // Convert the normalized values back into polar coordinates
         return new float[] { cartesianToR(contactAreaMajorCartesian), cartesianToR(contactAreaMinorCartesian) };
@@ -1880,7 +1912,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         else if (prefConfig.absoluteMouseMode) {
                             // NB: view may be null, but we can unconditionally use streamView because we don't need to adjust
                             // relative axis deltas for the position of the streamView within the parent's coordinate system.
-                            conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short)streamView.getWidth(), (short)streamView.getHeight());
+                            conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short)geomView.getWidth(), (short)geomView.getHeight());
                         }
                         else {
                             conn.sendMouseMove(deltaX, deltaY);
@@ -2030,9 +2062,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 // If this is the parent view, we'll offset our coordinates to appear as if they
                 // are relative to the StreamView like our StreamView touch events are.
                 float xOffset, yOffset;
-                if (view != streamView && !prefConfig.touchscreenTrackpad) {
-                    xOffset = -streamView.getX();
-                    yOffset = -streamView.getY();
+                if (view != geomView && !prefConfig.touchscreenTrackpad) {
+                    xOffset = -geomView.getX();
+                    yOffset = -geomView.getY();
                 }
                 else {
                     xOffset = 0.f;
@@ -2043,6 +2075,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 int eventX = (int)(event.getX(actionIndex) + xOffset);
                 int eventY = (int)(event.getY(actionIndex) + yOffset);
+
+                // MoonlightPlus: two-finger pinch zooms, two-finger parallel move still scrolls
+                if (viewport != null && handlePinch(event)) {
+                    return true;
+                }
 
                 // Special handling for 3 finger gesture
                 if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN &&
@@ -2159,6 +2196,96 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         return false;
     }
 
+    private static float pointerSpan(MotionEvent event) {
+        float dx = event.getX(0) - event.getX(1);
+        float dy = event.getY(0) - event.getY(1);
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
+    /** MoonlightPlus: returns true if the event was consumed by the pinch gesture. */
+    private boolean handlePinch(MotionEvent event) {
+        float density = getResources().getDisplayMetrics().density;
+
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pinchState = PINCH_NONE;
+                return false;
+
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (event.getPointerCount() == 2 && pinchState == PINCH_NONE) {
+                    pinchState = PINCH_UNDECIDED;
+                    pinchStartSpan = pointerSpan(event);
+                    pinchStartZoom = viewport.getZoom();
+                    pinchStartCx = (event.getX(0) + event.getX(1)) / 2;
+                    pinchStartCy = (event.getY(0) + event.getY(1)) / 2;
+                    return false;
+                }
+                if (pinchState == PINCH_ZOOMING) {
+                    return true;
+                }
+                // A third finger: leave it to the normal gestures (3 finger tap)
+                pinchState = PINCH_NONE;
+                return false;
+
+            case MotionEvent.ACTION_MOVE:
+                if (event.getPointerCount() < 2) {
+                    return pinchState == PINCH_ZOOMING;
+                }
+                if (pinchState == PINCH_UNDECIDED) {
+                    float span = pointerSpan(event);
+                    float cx = (event.getX(0) + event.getX(1)) / 2;
+                    float cy = (event.getY(0) + event.getY(1)) / 2;
+                    float centroidMove = (float) Math.hypot(cx - pinchStartCx, cy - pinchStartCy);
+
+                    if (Math.abs(span - pinchStartSpan) > 24 * density) {
+                        pinchState = PINCH_ZOOMING;
+                        // Cancel the click/scroll gestures of both fingers
+                        for (TouchContext aTouchContext : touchContextMap) {
+                            aTouchContext.cancelTouch();
+                        }
+                        if (virtualCursor == null && geomView.getWidth() > 0 && geomView.getHeight() > 0) {
+                            // No known cursor: zoom around the fingers
+                            viewport.setFocus(
+                                    (pinchStartCx - geomView.getX()) / geomView.getWidth(),
+                                    (pinchStartCy - geomView.getY()) / geomView.getHeight());
+                        }
+                        pinchStartSpan = span;
+                    }
+                    else if (centroidMove > 24 * density) {
+                        pinchState = PINCH_SCROLLING;
+                        return false;
+                    }
+                    else {
+                        // Not decided yet: hold the moves back
+                        return true;
+                    }
+                }
+                if (pinchState == PINCH_ZOOMING) {
+                    float zoom = pinchStartZoom * pointerSpan(event) / pinchStartSpan;
+                    viewport.setZoom(zoom < 1.05f ? 1.0f : zoom);
+                    return true;
+                }
+                return false;
+
+            case MotionEvent.ACTION_POINTER_UP:
+                if (pinchState == PINCH_ZOOMING) {
+                    // Keep swallowing until all fingers are up
+                    return true;
+                }
+                pinchState = PINCH_NONE;
+                return false;
+
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                boolean wasZooming = pinchState == PINCH_ZOOMING;
+                pinchState = PINCH_NONE;
+                return wasZooming && event.getActionMasked() == MotionEvent.ACTION_UP;
+
+            default:
+                return pinchState == PINCH_ZOOMING;
+        }
+    }
+
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
         return handleMotionEvent(null, event) || super.onGenericMotionEvent(event);
@@ -2170,15 +2297,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         float eventX, eventY;
 
         // For our StreamView itself, we can use the coordinates unmodified.
-        if (touchedView == streamView) {
+        if (touchedView == geomView) {
             eventX = event.getX(0);
             eventY = event.getY(0);
         }
         else {
             // For the containing background view, we must subtract the origin
             // of the StreamView to get video-relative coordinates.
-            eventX = event.getX(0) - streamView.getX();
-            eventY = event.getY(0) - streamView.getY();
+            eventX = event.getX(0) - geomView.getX();
+            eventY = event.getY(0) - geomView.getY();
         }
 
         if (event.getPointerCount() == 1 && event.getActionIndex() == 0 &&
@@ -2212,13 +2339,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Normalize these to the view size. We can't just drop them because we won't always get an event
         // right at the boundary of the view, so dropping them would result in our cursor never really
         // reaching the sides of the screen.
-        eventX = Math.min(Math.max(eventX, 0), streamView.getWidth());
-        eventY = Math.min(Math.max(eventY, 0), streamView.getHeight());
+        eventX = Math.min(Math.max(eventX, 0), geomView.getWidth());
+        eventY = Math.min(Math.max(eventY, 0), geomView.getHeight());
 
-        conn.sendMousePosition((short)eventX, (short)eventY, (short)streamView.getWidth(), (short)streamView.getHeight());
+        conn.sendMousePosition((short)eventX, (short)eventY, (short)geomView.getWidth(), (short)geomView.getHeight());
 
-        if (virtualCursor != null && streamView.getWidth() > 0 && streamView.getHeight() > 0) {
-            virtualCursor.setNormalizedPosition(eventX / streamView.getWidth(), eventY / streamView.getHeight());
+        if (virtualCursor != null && geomView.getWidth() > 0 && geomView.getHeight() > 0) {
+            virtualCursor.setNormalizedPosition(eventX / geomView.getWidth(), eventY / geomView.getHeight());
         }
     }
 
@@ -2539,6 +2666,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             throw new IllegalStateException("Surface changed before creation!");
         }
 
+        if (attemptedConnection && videoScaler != null) {
+            // Output size changed (rotation): redraw at the new size
+            videoScaler.requestRedraw();
+        }
+
         if (!attemptedConnection) {
             attemptedConnection = true;
 
@@ -2546,6 +2678,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             UiHelper.notifyStreamConnecting(Game.this);
 
             decoderRenderer.setRenderTarget(holder);
+
+            if (useVideoScaler) {
+                videoScaler = new VideoScaler(prefConfig.width, prefConfig.height, true);
+                Surface scalerInput = videoScaler.start(holder.getSurface());
+                if (scalerInput != null) {
+                    decoderRenderer.setRenderSurfaceOverride(scalerInput);
+                    viewport.setGeometryListener(videoScaler::setDestination);
+                }
+                else {
+                    // GL unavailable: fall back to direct (filtered) rendering
+                    LimeLog.warning("Video scaler unavailable, using direct rendering");
+                    videoScaler.stop();
+                    videoScaler = null;
+                    streamView.setDesiredAspectRatio((double)prefConfig.width / (double)prefConfig.height);
+                }
+            }
+
             conn.start(new AndroidAudioRenderer(Game.this, prefConfig.enableAudioFx),
                     decoderRenderer, Game.this);
         }

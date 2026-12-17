@@ -134,6 +134,8 @@
     <string name="summary_display_mode_list">Remplir la hauteur : l\'écran du PC occupe toute la hauteur (au-dessus du clavier quand il est ouvert) et la vue suit le curseur. Adapter : tout l\'écran du PC est visible.</string>
     <string name="display_mode_fill_height">Remplir la hauteur (suit le curseur)</string>
     <string name="display_mode_fit">Adapter (tout l\'écran)</string>
+    <string name="title_checkbox_smooth_scaling">Lisser les pixels</string>
+    <string name="summary_checkbox_smooth_scaling">Désactivé : pixels nets quand l\'image est agrandie ou zoomée (pincement à deux doigts). Activé : image lissée, comme dans Moonlight d\'origine. Toujours lissé en HDR.</string>
     <string name="orientation_landscape">Paysage</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="title_checkbox_stretch_video">Étirer la vidéo en plein écran</string>

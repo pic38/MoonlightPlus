@@ -51,6 +51,11 @@
             android:entryValues="@array/display_mode_values"
             android:defaultValue="fill_height" />
         <CheckBoxPreference
+            android:key="checkbox_smooth_scaling"
+            android:title="@string/title_checkbox_smooth_scaling"
+            android:summary="@string/summary_checkbox_smooth_scaling"
+            android:defaultValue="false" />
+        <CheckBoxPreference
             android:key="checkbox_stretch_video"
             android:title="@string/title_checkbox_stretch_video"
             android:defaultValue="false" />

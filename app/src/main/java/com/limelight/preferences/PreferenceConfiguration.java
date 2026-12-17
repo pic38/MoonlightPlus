@@ -84,6 +84,9 @@ public class PreferenceConfiguration {
     public static final String DISPLAY_MODE_FILL_HEIGHT = "fill_height";
     public static final String DISPLAY_MODE_FIT = "fit";
     private static final String DEFAULT_DISPLAY_MODE = DISPLAY_MODE_FILL_HEIGHT;
+    // MoonlightPlus: bilinear smoothing when scaling (off = sharp nearest-neighbour pixels)
+    private static final String SMOOTH_SCALING_PREF_STRING = "checkbox_smooth_scaling";
+    private static final boolean DEFAULT_SMOOTH_SCALING = false;
     private static final boolean DEFAULT_SOPS = true;
     private static final boolean DEFAULT_DISABLE_TOASTS = false;
     private static final boolean DEFAULT_HOST_AUDIO = false;
@@ -142,6 +145,7 @@ public class PreferenceConfiguration {
     public boolean stretchVideo, enableSops, playHostAudio, disableWarnings;
     public String orientation;
     public String displayMode;
+    public boolean smoothScaling;
     public String language;
     public boolean smallIconMode, multiController, usbDriver, flipFaceButtons;
     public boolean onscreenController;
@@ -590,6 +594,7 @@ public class PreferenceConfiguration {
         config.stretchVideo = prefs.getBoolean(STRETCH_PREF_STRING, DEFAULT_STRETCH);
         config.orientation = prefs.getString(ORIENTATION_PREF_STRING, DEFAULT_ORIENTATION);
         config.displayMode = prefs.getString(DISPLAY_MODE_PREF_STRING, DEFAULT_DISPLAY_MODE);
+        config.smoothScaling = prefs.getBoolean(SMOOTH_SCALING_PREF_STRING, DEFAULT_SMOOTH_SCALING);
         config.playHostAudio = prefs.getBoolean(HOST_AUDIO_PREF_STRING, DEFAULT_HOST_AUDIO);
         config.smallIconMode = prefs.getBoolean(SMALL_ICONS_PREF_STRING, getDefaultSmallMode(context));
         config.multiController = prefs.getBoolean(MULTI_CONTROLLER_PREF_STRING, DEFAULT_MULTI_CONTROLLER);

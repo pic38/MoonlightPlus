@@ -30,7 +30,13 @@ public class StreamViewport {
     private static final float MIN_IME_FRACTION = 0.15f;
 
     private final View container;
-    private final StreamView streamView;
+    private final View streamView; // the view sized/translated to the displayed stream
+    private GeometryListener geometryListener;
+
+    /** MoonlightPlus: notified of the displayed stream rectangle (container coordinates). */
+    public interface GeometryListener {
+        void onGeometryChanged(float x, float y, float width, float height);
+    }
     private final double streamAspect; // width / height
     private final Mode mode;
 
@@ -41,7 +47,7 @@ public class StreamViewport {
     private float transX, transY;
     private float cursorNX = 0.5f, cursorNY = 0.5f; // last known cursor position, normalized
 
-    public StreamViewport(StreamView streamView, int streamWidth, int streamHeight, Mode mode) {
+    public StreamViewport(View streamView, int streamWidth, int streamHeight, Mode mode) {
         this.streamView = streamView;
         this.container = (View) streamView.getParent();
         this.streamAspect = (double) streamWidth / streamHeight;
@@ -65,6 +71,19 @@ public class StreamViewport {
 
         // Fallback for keyboards/ROMs that don't report IME insets: watch the visible frame
         container.getViewTreeObserver().addOnGlobalLayoutListener(this::onContainerMaybeChanged);
+    }
+
+    public void setGeometryListener(GeometryListener listener) {
+        this.geometryListener = listener;
+        if (listener != null && viewW > 0) {
+            listener.onGeometryChanged(transX, transY, viewW, viewH);
+        }
+    }
+
+    /** Point to keep centered when zooming if no cursor position is known (normalized). */
+    public void setFocus(float nx, float ny) {
+        cursorNX = nx;
+        cursorNY = ny;
     }
 
     public Mode getMode() {
@@ -185,6 +204,9 @@ public class StreamViewport {
         transY = clampAxis(transY, viewH, availH);
         streamView.setTranslationX(transX);
         streamView.setTranslationY(transY);
+        if (geometryListener != null) {
+            geometryListener.onGeometryChanged(transX, transY, viewW, viewH);
+        }
     }
 
     private static float clampAxis(float t, int viewSize, int availSize) {
