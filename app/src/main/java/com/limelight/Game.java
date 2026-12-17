@@ -31,6 +31,8 @@ import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamView;
+import com.limelight.ui.StreamViewport;
+import com.limelight.ui.VirtualCursor;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -96,6 +98,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     // Only 2 touches are supported
     private final TouchContext[] touchContextMap = new TouchContext[2];
+    // MoonlightPlus: stream placement (fill height, panning) and client-side cursor
+    private StreamViewport viewport;
+    private VirtualCursor virtualCursor;
     private long threeFingerDownTime = 0;
 
     private static final int REFERENCE_HORIZ_RES = 1280;
@@ -207,6 +212,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Change volume button behavior
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
+
+        // MoonlightPlus: we shrink the stream ourselves when the soft keyboard opens
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
         // Inflate the content
         setContentView(R.layout.activity_game);
@@ -492,15 +500,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
         inputManager.registerInputDeviceListener(keyboardTranslator, null);
 
+        // MoonlightPlus: when the stream can be larger than the screen, we need to know where
+        // the cursor is, so we drive it with absolute positions from a client-side cursor.
+        if (viewport != null && viewport.getMode() == StreamViewport.Mode.FILL_HEIGHT) {
+            virtualCursor = new VirtualCursor(conn, viewport, prefConfig.width, prefConfig.height);
+        }
+
         // Initialize touch contexts
         for (int i = 0; i < touchContextMap.length; i++) {
             if (!prefConfig.touchscreenTrackpad) {
                 touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView);
             }
             else {
-                touchContextMap[i] = new RelativeTouchContext(conn, i,
+                RelativeTouchContext relativeContext = new RelativeTouchContext(conn, i,
                         REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
                         streamView, prefConfig);
+                relativeContext.setVirtualCursor(virtualCursor);
+                touchContextMap[i] = relativeContext;
             }
         }
 
@@ -537,7 +553,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private void setPreferredOrientationForCurrentDisplay() {
         // MoonlightPlus: explicit orientation choice from the settings
-        if (PreferenceConfiguration.ORIENTATION_LANDSCAPE.equals(prefConfig.orientation)) {
+        if (PreferenceConfiguration.ORIENTATION_SENSOR.equals(prefConfig.orientation)) {
+            // Follow the phone sensors, even if the system rotation lock is on
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+            return;
+        }
+        else if (PreferenceConfiguration.ORIENTATION_LANDSCAPE.equals(prefConfig.orientation)) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
             return;
         }
@@ -953,8 +974,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             streamView.getHolder().setFixedSize(prefConfig.width, prefConfig.height);
         }
         else {
-            // Set the surface to scale based on the aspect ratio of the stream
-            streamView.setDesiredAspectRatio((double)prefConfig.width / (double)prefConfig.height);
+            // MoonlightPlus: the viewport sizes and pans the StreamView. The surface buffer stays
+            // at the stream resolution, so a view larger than the screen doesn't need a huge buffer.
+            streamView.getHolder().setFixedSize(prefConfig.width, prefConfig.height);
+            viewport = new StreamViewport(streamView, prefConfig.width, prefConfig.height,
+                    PreferenceConfiguration.DISPLAY_MODE_FIT.equals(prefConfig.displayMode) ?
+                            StreamViewport.Mode.FIT : StreamViewport.Mode.FILL_HEIGHT);
         }
 
         // Set the desired refresh rate that will get passed into setFrameRate() later
@@ -1848,7 +1873,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     short deltaY = (short)inputCaptureProvider.getRelativeAxisY(event);
 
                     if (deltaX != 0 || deltaY != 0) {
-                        if (prefConfig.absoluteMouseMode) {
+                        if (virtualCursor != null) {
+                            // MoonlightPlus: track the cursor ourselves so the view can follow it
+                            virtualCursor.moveByScreenDelta(deltaX, deltaY);
+                        }
+                        else if (prefConfig.absoluteMouseMode) {
                             // NB: view may be null, but we can unconditionally use streamView because we don't need to adjust
                             // relative axis deltas for the position of the streamView within the parent's coordinate system.
                             conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short)streamView.getWidth(), (short)streamView.getHeight());
@@ -2187,6 +2216,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         eventY = Math.min(Math.max(eventY, 0), streamView.getHeight());
 
         conn.sendMousePosition((short)eventX, (short)eventY, (short)streamView.getWidth(), (short)streamView.getHeight());
+
+        if (virtualCursor != null && streamView.getWidth() > 0 && streamView.getHeight() > 0) {
+            virtualCursor.setNormalizedPosition(eventX / streamView.getWidth(), eventY / streamView.getHeight());
+        }
     }
 
     @Override

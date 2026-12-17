@@ -155,8 +155,13 @@
     <string name="summary_seekbar_bitrate">Increase for better image quality. Decrease to improve performance on slower connections.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="title_orientation_list">Screen orientation</string>
-    <string name="summary_orientation_list">Auto follows the device rotation (portrait or landscape). In portrait, the stream is letterboxed.</string>
-    <string name="orientation_auto">Auto (follow rotation)</string>
+    <string name="summary_orientation_list">Sensors rotate with the phone even when the system rotation lock is on.</string>
+    <string name="orientation_sensor">Sensors (ignore rotation lock)</string>
+    <string name="orientation_auto">Auto (respect rotation lock)</string>
+    <string name="title_display_mode_list">Display mode</string>
+    <string name="summary_display_mode_list">Fill height: the PC screen uses the full height (above the keyboard when it is open) and the view follows the cursor. Fit: the whole PC screen is visible.</string>
+    <string name="display_mode_fill_height">Fill height (follow cursor)</string>
+    <string name="display_mode_fit">Fit whole screen</string>
     <string name="orientation_landscape">Landscape</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="title_checkbox_stretch_video">Stretch video to full-screen</string>

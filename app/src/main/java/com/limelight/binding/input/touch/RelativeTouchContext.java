@@ -7,6 +7,7 @@ import android.view.View;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.ui.VirtualCursor;
 
 public class RelativeTouchContext implements TouchContext {
     private int lastTouchX = 0;
@@ -30,6 +31,8 @@ public class RelativeTouchContext implements TouchContext {
     private final View targetView;
     private final PreferenceConfiguration prefConfig;
     private final Handler handler;
+    // MoonlightPlus: when set, pointer moves go through the client-side cursor
+    private VirtualCursor virtualCursor;
 
     private final Runnable dragTimerRunnable = new Runnable() {
         @Override
@@ -102,6 +105,10 @@ public class RelativeTouchContext implements TouchContext {
         this.targetView = view;
         this.prefConfig = prefConfig;
         this.handler = new Handler(Looper.getMainLooper());
+    }
+
+    public void setVirtualCursor(VirtualCursor virtualCursor) {
+        this.virtualCursor = virtualCursor;
     }
 
     @Override
@@ -250,7 +257,13 @@ public class RelativeTouchContext implements TouchContext {
             checkForConfirmedScroll();
 
             // We only send moves and drags for the primary touch point
-            if (actionIndex == 0) {
+            if (actionIndex == 0 && virtualCursor != null && pointerCount != 2) {
+                // MoonlightPlus: 1:1 movement in screen pixels, the view follows the cursor
+                virtualCursor.moveByScreenDelta(eventX - lastTouchX, eventY - lastTouchY);
+                lastTouchX = eventX;
+                lastTouchY = eventY;
+            }
+            else if (actionIndex == 0) {
                 int deltaX = eventX - lastTouchX;
                 int deltaY = eventY - lastTouchY;
 

@@ -127,8 +127,13 @@
     <string name="title_seekbar_bitrate">Bitrate vidéo</string>
     <string name="summary_seekbar_bitrate">Augmentez pour une meilleure qualité d’image. Diminuez pour améliorer les performances sur les connexions plus lentes.</string>
     <string name="title_orientation_list">Orientation de l\'écran</string>
-    <string name="summary_orientation_list">Auto suit la rotation de l\'appareil (portrait ou paysage). En portrait, l\'image est affichée avec des bandes noires.</string>
-    <string name="orientation_auto">Auto (suivre la rotation)</string>
+    <string name="summary_orientation_list">Capteurs : l\'écran tourne avec le téléphone même si la rotation automatique du système est verrouillée.</string>
+    <string name="orientation_sensor">Capteurs (ignorer le verrouillage)</string>
+    <string name="orientation_auto">Auto (respecter le verrouillage)</string>
+    <string name="title_display_mode_list">Mode d\'affichage</string>
+    <string name="summary_display_mode_list">Remplir la hauteur : l\'écran du PC occupe toute la hauteur (au-dessus du clavier quand il est ouvert) et la vue suit le curseur. Adapter : tout l\'écran du PC est visible.</string>
+    <string name="display_mode_fill_height">Remplir la hauteur (suit le curseur)</string>
+    <string name="display_mode_fit">Adapter (tout l\'écran)</string>
     <string name="orientation_landscape">Paysage</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="title_checkbox_stretch_video">Étirer la vidéo en plein écran</string>
