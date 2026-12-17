@@ -66,8 +66,10 @@ public class TrackpadGestures {
     private final StreamViewport viewport;     // may be null: no view zoom then
     private final View geomView;
     private final int referenceWidth, referenceHeight;
-    private final float sensitivity;
-    private final GesturePreset preset;
+    private float sensitivity;
+    private float acceleration;     // 0..1: fast moves go further than slow ones
+    private float zoomCompensation; // 0..1: 0 = cursor follows the finger on screen, 1 = same PC distance at any zoom
+    private GesturePreset preset;
     private final Host host;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final float density;
@@ -90,6 +92,8 @@ public class TrackpadGestures {
 
     private float startSpan, startCx, startCy, lastSpan, lastCx, lastCy, startZoom;
     private float relAccX, relAccY, scrollAccX, scrollAccY, wheelAcc;
+    private long lastMoveTime;
+    private float smoothedSpeed; // dp per ms
 
     private final Runnable longPressRunnable = new Runnable() {
         @Override
@@ -115,6 +119,25 @@ public class TrackpadGestures {
         this.preset = preset;
         this.host = host;
         this.density = context.getResources().getDisplayMetrics().density;
+    }
+
+    // ---- live settings ----
+
+    public void setSensitivity(float sensitivity) {
+        this.sensitivity = sensitivity;
+    }
+
+    public void setAcceleration(float acceleration) {
+        this.acceleration = Math.max(0f, Math.min(acceleration, 1f));
+    }
+
+    public void setZoomCompensation(float zoomCompensation) {
+        this.zoomCompensation = Math.max(0f, Math.min(zoomCompensation, 1f));
+    }
+
+    public void setPreset(GesturePreset preset) {
+        cancel();
+        this.preset = preset;
     }
 
     private Finger find(int id) {
@@ -205,9 +228,23 @@ public class TrackpadGestures {
         driver = null;
     }
 
+    /** Speed-dependent gain: 1 when moving slowly, up to 1 + 3 x acceleration when moving fast. */
+    private float accelerationGain() {
+        if (acceleration <= 0) {
+            return 1.0f;
+        }
+        float t = Math.max(0f, Math.min((smoothedSpeed - 0.1f) / 1.2f, 1.5f));
+        return 1.0f + 2.0f * acceleration * t;
+    }
+
     private void moveCursor(float dx, float dy) {
-        dx *= sensitivity;
-        dy *= sensitivity;
+        float gain = sensitivity * accelerationGain();
+        if (viewport != null && zoomCompensation > 0) {
+            // Zoomed in: move further; image shrunk by the keyboard: move less
+            gain *= (float) Math.pow(viewport.getDisplayScale(), zoomCompensation);
+        }
+        dx *= gain;
+        dy *= gain;
         if (virtualCursor != null) {
             virtualCursor.moveByScreenDelta(dx, dy);
             return;
@@ -324,6 +361,17 @@ public class TrackpadGestures {
         return f;
     }
 
+    private void updateSpeed(float dx, float dy, long now) {
+        long dt = now - lastMoveTime;
+        lastMoveTime = now;
+        if (dt <= 0 || dt > 100) {
+            smoothedSpeed = 0;
+            return;
+        }
+        float speed = (float) Math.hypot(dx, dy) / density / dt;
+        smoothedSpeed = smoothedSpeed * 0.6f + speed * 0.4f;
+    }
+
     private void onMove(MotionEvent event, long now) {
         float slop = SLOP_DP * density;
         float driverDx = 0, driverDy = 0;
@@ -354,6 +402,14 @@ public class TrackpadGestures {
                 lastMoverDx = dx;
                 lastMoverDy = dy;
             }
+        }
+
+        // Finger speed for the acceleration (driver if any, otherwise the last moving finger)
+        if (driver != null) {
+            updateSpeed(driverDx, driverDy, now);
+        }
+        else {
+            updateSpeed(lastMoverDx, lastMoverDy, now);
         }
 
         switch (mode) {

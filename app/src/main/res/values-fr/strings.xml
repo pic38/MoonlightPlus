@@ -370,4 +370,17 @@
     <string name="action_scroll">Défilement</string>
     <string name="settings_search_hint">Rechercher un réglage</string>
     <string name="settings_search_nothing">Aucun réglage trouvé</string>
+    <string name="suffix_percent">%</string>
+    <string name="title_trackpad_acceleration">Accélération</string>
+    <string name="summary_trackpad_acceleration">Un mouvement rapide du doigt envoie le curseur plus loin qu\'un mouvement lent. 0 % = désactivé.</string>
+    <string name="title_zoom_compensation">Compensation du zoom</string>
+    <string name="summary_zoom_compensation">0 % : le curseur suit le doigt à l\'écran (beaucoup de glissés quand on zoome, très sensible quand le clavier réduit l\'image). 100 % : un même geste parcourt la même distance sur le PC quel que soit le zoom.</string>
+    <string name="title_key_bar_size">Taille de la barre de touches</string>
+    <string name="summary_key_bar_size">Hauteur des touches et taille du texte</string>
+    <string name="title_key_bar_rows">Lignes de la barre de touches</string>
+    <string name="key_bar_rows_1">1 ligne</string>
+    <string name="key_bar_rows_2">2 lignes (avec pavé de flèches)</string>
+    <string name="quick_settings_title">Réglages rapides</string>
+    <string name="quick_settings_close">Fermer</string>
+    <string name="quick_settings_note">Les autres réglages (résolution, mode d\'affichage, pixels nets…) sont dans les paramètres de l\'app et s\'appliquent à la session suivante.</string>
 </resources>

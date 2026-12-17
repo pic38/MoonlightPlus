@@ -42,6 +42,7 @@ public class StreamViewport {
     private final Mode mode;
 
     private float zoom = 1.0f;
+    private double normalBaseW;         // displayed width at zoom 1 without the soft keyboard
     private int containerW, containerH; // full container size
     private int imeHeight;              // height hidden by the soft keyboard
     private View bottomBar;             // MoonlightPlus key bar, kept above the keyboard
@@ -122,6 +123,17 @@ public class StreamViewport {
         return viewW;
     }
 
+    /**
+     * Displayed size relative to the normal size (zoom 1, keyboard closed):
+     * > 1 when zoomed in, < 1 when zoomed out or when the keyboard shrinks the image.
+     */
+    public float getDisplayScale() {
+        if (normalBaseW <= 0 || viewW <= 0) {
+            return 1.0f;
+        }
+        return (float) (viewW / normalBaseW);
+    }
+
     public int getDisplayedHeight() {
         return viewH;
     }
@@ -196,6 +208,15 @@ public class StreamViewport {
                 baseW = availW;
                 baseH = baseW / streamAspect;
             }
+        }
+
+        // Reference size: zoom 1, keyboard closed (for the zoom compensation of the cursor speed)
+        int normalH = containerH - bottomBarHeight;
+        if (mode == Mode.FILL_HEIGHT || availW > normalH * streamAspect) {
+            normalBaseW = normalH * streamAspect;
+        }
+        else {
+            normalBaseW = availW;
         }
 
         // Zoom out down to the whole PC screen, zoom in up to MAX_ZOOM

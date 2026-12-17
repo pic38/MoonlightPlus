@@ -93,16 +93,25 @@ public class PreferenceConfiguration {
     // MoonlightPlus: custom shortcuts of the key bar, one per line ("Label = Ctrl+C")
     private static final String CUSTOM_SHORTCUTS_PREF_STRING = "edit_custom_shortcuts";
     // MoonlightPlus: trackpad cursor speed (percent) and what a two-finger pinch does
-    private static final String TRACKPAD_SENSITIVITY_PREF_STRING = "seekbar_trackpad_sensitivity";
-    private static final int DEFAULT_TRACKPAD_SENSITIVITY = 100;
+    public static final String TRACKPAD_SENSITIVITY_PREF_STRING = "seekbar_trackpad_sensitivity";
+    public static final int DEFAULT_TRACKPAD_SENSITIVITY = 100;
+    public static final String TRACKPAD_ACCELERATION_PREF_STRING = "seekbar_trackpad_acceleration";
+    public static final int DEFAULT_TRACKPAD_ACCELERATION = 30;
+    public static final String ZOOM_COMPENSATION_PREF_STRING = "seekbar_zoom_compensation";
+    public static final int DEFAULT_ZOOM_COMPENSATION = 50;
+    // MoonlightPlus: key bar size (percent) and number of rows
+    public static final String KEY_BAR_SIZE_PREF_STRING = "seekbar_key_bar_size";
+    public static final int DEFAULT_KEY_BAR_SIZE = 120;
+    public static final String KEY_BAR_ROWS_PREF_STRING = "list_key_bar_rows";
+    public static final String DEFAULT_KEY_BAR_ROWS = "2";
     // MoonlightPlus: touch gesture preset (built-in or custom slot)
     public static final String GESTURE_PRESET_PREF_STRING = "list_touch_preset";
     // MoonlightPlus: how the view follows the cursor
-    private static final String CURSOR_FOLLOW_PREF_STRING = "list_cursor_follow";
+    public static final String CURSOR_FOLLOW_PREF_STRING = "list_cursor_follow";
     public static final String CURSOR_FOLLOW_ZONE = "zone";
     public static final String CURSOR_FOLLOW_CENTER = "center";
-    private static final String CENTER_ZONE_PREF_STRING = "seekbar_center_zone";
-    private static final int DEFAULT_CENTER_ZONE = 70;
+    public static final String CENTER_ZONE_PREF_STRING = "seekbar_center_zone";
+    public static final int DEFAULT_CENTER_ZONE = 70;
     private static final boolean DEFAULT_SOPS = true;
     private static final boolean DEFAULT_DISABLE_TOASTS = false;
     private static final boolean DEFAULT_HOST_AUDIO = false;
@@ -165,6 +174,10 @@ public class PreferenceConfiguration {
     public boolean keyBar;
     public String customShortcuts;
     public int trackpadSensitivity;
+    public int trackpadAcceleration;
+    public int zoomCompensation;
+    public int keyBarSize;
+    public int keyBarRows;
     public String gesturePreset;
     public String cursorFollow;
     public int centerZonePercent;
@@ -619,6 +632,14 @@ public class PreferenceConfiguration {
         config.smoothScaling = prefs.getBoolean(SMOOTH_SCALING_PREF_STRING, DEFAULT_SMOOTH_SCALING);
         config.keyBar = prefs.getBoolean(KEY_BAR_PREF_STRING, DEFAULT_KEY_BAR);
         config.trackpadSensitivity = prefs.getInt(TRACKPAD_SENSITIVITY_PREF_STRING, DEFAULT_TRACKPAD_SENSITIVITY);
+        config.trackpadAcceleration = prefs.getInt(TRACKPAD_ACCELERATION_PREF_STRING, DEFAULT_TRACKPAD_ACCELERATION);
+        config.zoomCompensation = prefs.getInt(ZOOM_COMPENSATION_PREF_STRING, DEFAULT_ZOOM_COMPENSATION);
+        config.keyBarSize = prefs.getInt(KEY_BAR_SIZE_PREF_STRING, DEFAULT_KEY_BAR_SIZE);
+        try {
+            config.keyBarRows = Integer.parseInt(prefs.getString(KEY_BAR_ROWS_PREF_STRING, DEFAULT_KEY_BAR_ROWS));
+        } catch (NumberFormatException e) {
+            config.keyBarRows = 2;
+        }
         config.gesturePreset = prefs.getString(GESTURE_PRESET_PREF_STRING,
                 com.limelight.binding.input.touch.GesturePreset.DEFAULT_PRESET);
         config.cursorFollow = prefs.getString(CURSOR_FOLLOW_PREF_STRING, CURSOR_FOLLOW_ZONE);

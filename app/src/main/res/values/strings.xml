@@ -390,4 +390,17 @@
     <string name="action_scroll">Scroll</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_nothing">No matching setting</string>
+    <string name="suffix_percent">%</string>
+    <string name="title_trackpad_acceleration">Acceleration</string>
+    <string name="summary_trackpad_acceleration">Fast finger moves send the cursor further than slow ones. 0% = off.</string>
+    <string name="title_zoom_compensation">Zoom compensation</string>
+    <string name="summary_zoom_compensation">0%: the cursor follows the finger on screen (many swipes when zoomed in, very sensitive when the keyboard shrinks the image). 100%: the same finger move covers the same PC distance at any zoom.</string>
+    <string name="title_key_bar_size">Key bar size</string>
+    <string name="summary_key_bar_size">Height of the keys and text size</string>
+    <string name="title_key_bar_rows">Key bar rows</string>
+    <string name="key_bar_rows_1">1 row</string>
+    <string name="key_bar_rows_2">2 rows (with arrow pad)</string>
+    <string name="quick_settings_title">Quick settings</string>
+    <string name="quick_settings_close">Close</string>
+    <string name="quick_settings_note">Other settings (resolution, display mode, sharp pixels...) are in the app settings and apply to the next session.</string>
 </resources>

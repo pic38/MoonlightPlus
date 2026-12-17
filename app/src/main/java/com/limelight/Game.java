@@ -38,6 +38,7 @@ import com.limelight.ui.VirtualCursor;
 import com.limelight.ui.VideoScaler;
 import com.limelight.ui.KeyBar;
 import com.limelight.ui.Shortcut;
+import com.limelight.ui.QuickSettingsDialog;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -561,25 +562,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     });
         }
 
+        if (trackpadGestures != null) {
+            trackpadGestures.setAcceleration(prefConfig.trackpadAcceleration / 100.0f);
+            trackpadGestures.setZoomCompensation(prefConfig.zoomCompensation / 100.0f);
+        }
+
         // MoonlightPlus: always-visible key bar
         if (prefConfig.keyBar) {
-            keyBar = new KeyBar(this, new KeyBar.Callbacks() {
-                @Override
-                public void sendKey(int androidKeyCode, boolean down) {
-                    if (grabbedInput && conn != null) {
-                        keyboardEvent(down, (short) androidKeyCode);
-                    }
-                }
-
-                @Override
-                public void toggleSoftKeyboard() {
-                    toggleKeyboard();
-                }
-            }, Shortcut.parseList(prefConfig.customShortcuts));
-            ((FrameLayout) streamView.getParent()).addView(keyBar, keyBar.makeLayoutParams());
-            if (viewport != null) {
-                viewport.setBottomBar(keyBar);
-            }
+            createKeyBar();
         }
 
         if (prefConfig.onscreenController) {
@@ -2362,6 +2352,71 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
             default:
                 return pinchState == PINCH_ZOOMING;
+        }
+    }
+
+    // MoonlightPlus: (re)create the key bar with the current size/rows settings
+    private void createKeyBar() {
+        FrameLayout container = (FrameLayout) streamView.getParent();
+        if (keyBar != null) {
+            keyBar.releaseAll();
+            container.removeView(keyBar);
+        }
+        keyBar = new KeyBar(this, new KeyBar.Callbacks() {
+            @Override
+            public void sendKey(int androidKeyCode, boolean down) {
+                if (grabbedInput && conn != null) {
+                    keyboardEvent(down, (short) androidKeyCode);
+                }
+            }
+
+            @Override
+            public void toggleSoftKeyboard() {
+                toggleKeyboard();
+            }
+
+            @Override
+            public void openQuickSettings() {
+                QuickSettingsDialog.show(Game.this, new QuickSettingsDialog.Listener() {
+                    @Override
+                    public void onQuickSettingsChanged() {
+                        applyLiveSettings();
+                    }
+                });
+            }
+        }, Shortcut.parseList(prefConfig.customShortcuts), prefConfig.keyBarRows, prefConfig.keyBarSize / 100.0f);
+        container.addView(keyBar, keyBar.makeLayoutParams());
+        if (viewport != null) {
+            viewport.setBottomBar(keyBar);
+        }
+    }
+
+    // MoonlightPlus: apply the settings changed from the in-stream quick settings
+    private void applyLiveSettings() {
+        PreferenceConfiguration latest = PreferenceConfiguration.readPreferences(this);
+
+        prefConfig.trackpadSensitivity = latest.trackpadSensitivity;
+        prefConfig.trackpadAcceleration = latest.trackpadAcceleration;
+        prefConfig.zoomCompensation = latest.zoomCompensation;
+        prefConfig.gesturePreset = latest.gesturePreset;
+        prefConfig.cursorFollow = latest.cursorFollow;
+        prefConfig.centerZonePercent = latest.centerZonePercent;
+
+        if (trackpadGestures != null) {
+            trackpadGestures.setSensitivity(latest.trackpadSensitivity / 100.0f);
+            trackpadGestures.setAcceleration(latest.trackpadAcceleration / 100.0f);
+            trackpadGestures.setZoomCompensation(latest.zoomCompensation / 100.0f);
+            trackpadGestures.setPreset(GesturePreset.load(
+                    android.preference.PreferenceManager.getDefaultSharedPreferences(this), latest.gesturePreset));
+        }
+        if (viewport != null) {
+            viewport.setCentralZone(PreferenceConfiguration.CURSOR_FOLLOW_CENTER.equals(latest.cursorFollow) ?
+                    0f : latest.centerZonePercent / 100.0f);
+        }
+        if (keyBar != null && (latest.keyBarSize != prefConfig.keyBarSize || latest.keyBarRows != prefConfig.keyBarRows)) {
+            prefConfig.keyBarSize = latest.keyBarSize;
+            prefConfig.keyBarRows = latest.keyBarRows;
+            createKeyBar();
         }
     }
 

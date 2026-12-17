@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -15,6 +16,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -26,11 +28,13 @@ import java.util.List;
  *  3 taps = released.
  * Arrows, Delete and Backspace are held while pressed, so the host auto-repeats them.
  */
-public class KeyBar extends HorizontalScrollView {
+public class KeyBar extends LinearLayout {
     public interface Callbacks {
         /** Send an Android keycode to the host (down or up). */
         void sendKey(int androidKeyCode, boolean down);
         void toggleSoftKeyboard();
+        /** MoonlightPlus: open the in-stream quick settings. */
+        void openQuickSettings();
     }
 
     private static final int STATE_OFF = 0, STATE_ONCE = 1, STATE_LOCKED = 2;
@@ -41,12 +45,17 @@ public class KeyBar extends HorizontalScrollView {
     private static final int COLOR_ONCE = 0xFF2F6FD0;
     private static final int COLOR_LOCKED = 0xFFD07A2F;
 
+    private static final float BASE_ROW_HEIGHT_DP = 42;
+
     private final Callbacks callbacks;
-    private final LinearLayout row;
-    // MoonlightPlus: the bar shows either the keys or the custom shortcuts (toggled with ★)
-    private final LinearLayout keysGroup, shortcutsGroup;
+    private final int rows;
+    private final float scale;
+    // Each row scrolls on its own and shows either keys or custom shortcuts (toggled with ★)
+    private final HorizontalScrollView[] scrolls;
+    private final LinearLayout[] keysGroups, shortcutsGroups;
     private LinearLayout currentParent;
     private TextView starKey;
+    private boolean showingShortcuts;
 
     private static class Modifier {
         final int keyCode;
@@ -61,78 +70,180 @@ public class KeyBar extends HorizontalScrollView {
 
     private final Modifier[] modifiers = new Modifier[4];
 
-    public KeyBar(Context context, Callbacks callbacks, List<Shortcut> shortcuts) {
+    // Keys are sized on a grid of 10 keys across the bar width (like a keyboard row)
+    private static final int KEYS_PER_WIDTH = 10;
+    private final List<TextView> unitKeys = new ArrayList<>();  // exactly one unit wide
+    private final List<TextView> flexKeys = new ArrayList<>();  // at least one unit wide (shortcuts)
+    private int unit;
+
+    /**
+     * @param rows  1 row, or 2 rows with an arrow pad on the right
+     * @param scale size factor of the height and text (1 = default)
+     */
+    public KeyBar(Context context, Callbacks callbacks, List<Shortcut> shortcuts, int rows, float scale) {
         super(context);
         this.callbacks = callbacks;
+        this.rows = rows >= 2 ? 2 : 1;
+        this.scale = Math.max(0.5f, Math.min(scale, 2.5f));
+        this.unit = getResources().getDisplayMetrics().widthPixels / KEYS_PER_WIDTH;
 
-        setHorizontalScrollBarEnabled(false);
+        setOrientation(HORIZONTAL);
         setBackgroundColor(COLOR_BAR);
-        setFillViewport(true);
-
-        row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
         int pad = dp(2);
-        row.setPadding(pad, pad, pad, pad);
-        addView(row, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT));
+        setPadding(pad, pad, pad, pad);
 
-        currentParent = row;
-        addAction("⌨", new Runnable() { // keyboard symbol
-            @Override
-            public void run() {
-                KeyBar.this.callbacks.toggleSoftKeyboard();
+        LinearLayout rowsContainer = new LinearLayout(context);
+        rowsContainer.setOrientation(VERTICAL);
+        addView(rowsContainer, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
+
+        scrolls = new HorizontalScrollView[this.rows];
+        keysGroups = new LinearLayout[this.rows];
+        shortcutsGroups = new LinearLayout[this.rows];
+        int fixedRow = this.rows - 1; // ⌨ ★ ⚙ on the last row
+        for (int r = 0; r < this.rows; r++) {
+            HorizontalScrollView hsv = new HorizontalScrollView(context);
+            hsv.setHorizontalScrollBarEnabled(false);
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(HORIZONTAL);
+            hsv.addView(row, new HorizontalScrollView.LayoutParams(
+                    HorizontalScrollView.LayoutParams.WRAP_CONTENT, HorizontalScrollView.LayoutParams.MATCH_PARENT));
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
+            rowLp.setMargins(0, r > 0 ? pad : 0, 0, 0);
+            rowsContainer.addView(hsv, rowLp);
+            scrolls[r] = hsv;
+
+            if (r == fixedRow) {
+                currentParent = row;
+                addAction("⌨", new Runnable() { // soft keyboard
+                    @Override
+                    public void run() {
+                        KeyBar.this.callbacks.toggleSoftKeyboard();
+                    }
+                });
+                starKey = addAction("★", new Runnable() { // custom shortcuts
+                    @Override
+                    public void run() {
+                        toggleShortcuts();
+                    }
+                });
+                addAction("⚙", new Runnable() { // quick settings
+                    @Override
+                    public void run() {
+                        KeyBar.this.callbacks.openQuickSettings();
+                    }
+                });
             }
-        });
-        starKey = addAction("★", new Runnable() { // custom shortcuts
-            @Override
-            public void run() {
-                toggleShortcuts();
-            }
-        });
 
-        keysGroup = new LinearLayout(context);
-        keysGroup.setOrientation(LinearLayout.HORIZONTAL);
-        row.addView(keysGroup, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
-        shortcutsGroup = new LinearLayout(context);
-        shortcutsGroup.setOrientation(LinearLayout.HORIZONTAL);
-        shortcutsGroup.setVisibility(View.GONE);
-        row.addView(shortcutsGroup, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
-
-        currentParent = shortcutsGroup;
-        for (Shortcut sc : shortcuts) {
-            addShortcut(sc);
+            keysGroups[r] = new LinearLayout(context);
+            keysGroups[r].setOrientation(HORIZONTAL);
+            row.addView(keysGroups[r], new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+            shortcutsGroups[r] = new LinearLayout(context);
+            shortcutsGroups[r].setOrientation(HORIZONTAL);
+            shortcutsGroups[r].setVisibility(View.GONE);
+            row.addView(shortcutsGroups[r], new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
         }
 
-        currentParent = keysGroup;
+        // Shortcuts: spread over the rows
+        int perRow = Math.max(1, (shortcuts.size() + this.rows - 1) / this.rows);
+        for (int i = 0; i < shortcuts.size(); i++) {
+            currentParent = shortcutsGroups[Math.min(i / perRow, this.rows - 1)];
+            addShortcut(shortcuts.get(i));
+        }
+
+        currentParent = keysGroups[0];
         addTapKey("Échap", KeyEvent.KEYCODE_ESCAPE);
         addTapKey("Tab", KeyEvent.KEYCODE_TAB);
         modifiers[0] = addModifier("Ctrl", KeyEvent.KEYCODE_CTRL_LEFT);
         modifiers[1] = addModifier("Alt", KeyEvent.KEYCODE_ALT_LEFT);
         modifiers[2] = addModifier("Maj", KeyEvent.KEYCODE_SHIFT_LEFT);
         modifiers[3] = addModifier("Super", KeyEvent.KEYCODE_META_LEFT);
-        addHoldKey("←", KeyEvent.KEYCODE_DPAD_LEFT);
-        addHoldKey("↑", KeyEvent.KEYCODE_DPAD_UP);
-        addHoldKey("↓", KeyEvent.KEYCODE_DPAD_DOWN);
-        addHoldKey("→", KeyEvent.KEYCODE_DPAD_RIGHT);
-        addHoldKey("⌫", KeyEvent.KEYCODE_DEL);         // backspace
-        addHoldKey("Suppr", KeyEvent.KEYCODE_FORWARD_DEL);
-        addTapKey("Entrée", KeyEvent.KEYCODE_ENTER);
+        if (this.rows == 2) {
+            addHoldKey("⌫", KeyEvent.KEYCODE_DEL);
+            addHoldKey("Suppr", KeyEvent.KEYCODE_FORWARD_DEL);
+            currentParent = keysGroups[1];
+            addTapKey("Entrée", KeyEvent.KEYCODE_ENTER);
+        }
+        else {
+            addHoldKey("←", KeyEvent.KEYCODE_DPAD_LEFT);
+            addHoldKey("↑", KeyEvent.KEYCODE_DPAD_UP);
+            addHoldKey("↓", KeyEvent.KEYCODE_DPAD_DOWN);
+            addHoldKey("→", KeyEvent.KEYCODE_DPAD_RIGHT);
+            addHoldKey("⌫", KeyEvent.KEYCODE_DEL);
+            addHoldKey("Suppr", KeyEvent.KEYCODE_FORWARD_DEL);
+            addTapKey("Entrée", KeyEvent.KEYCODE_ENTER);
+        }
         addTapKey("Début", KeyEvent.KEYCODE_MOVE_HOME);
         addTapKey("Fin", KeyEvent.KEYCODE_MOVE_END);
-        addHoldKey("PgPréc", KeyEvent.KEYCODE_PAGE_UP);
-        addHoldKey("PgSuiv", KeyEvent.KEYCODE_PAGE_DOWN);
+        addHoldKey("Pg↑", KeyEvent.KEYCODE_PAGE_UP);
+        addHoldKey("Pg↓", KeyEvent.KEYCODE_PAGE_DOWN);
         for (int i = 1; i <= 12; i++) {
             addTapKey("F" + i, KeyEvent.KEYCODE_F1 + i - 1);
+        }
+
+        if (this.rows == 2) {
+            // Arrow pad on the right, over both rows:   [ ][↑][ ]
+            //                                           [←][↓][→]
+            LinearLayout pad3 = new LinearLayout(context);
+            pad3.setOrientation(VERTICAL);
+            LinearLayout.LayoutParams padLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
+            padLp.setMargins(dp(4), 0, 0, 0);
+            addView(pad3, padLp);
+
+            LinearLayout top = new LinearLayout(context), bottom = new LinearLayout(context);
+            top.setOrientation(HORIZONTAL);
+            bottom.setOrientation(HORIZONTAL);
+            LinearLayout.LayoutParams bottomLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 0, 1);
+            bottomLp.setMargins(0, pad, 0, 0);
+            pad3.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 0, 1));
+            pad3.addView(bottom, bottomLp);
+
+            currentParent = top;
+            makeKey("", true).setBackground(null);
+            addHoldKey("↑", KeyEvent.KEYCODE_DPAD_UP);
+            makeKey("", true).setBackground(null);
+            currentParent = bottom;
+            addHoldKey("←", KeyEvent.KEYCODE_DPAD_LEFT);
+            addHoldKey("↓", KeyEvent.KEYCODE_DPAD_DOWN);
+            addHoldKey("→", KeyEvent.KEYCODE_DPAD_RIGHT);
+        }
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w > 0 && w / KEYS_PER_WIDTH != unit) {
+            unit = w / KEYS_PER_WIDTH;
+            post(new Runnable() {
+                @Override
+                public void run() {
+                    applyUnit();
+                }
+            });
+        }
+    }
+
+    private void applyUnit() {
+        int keyW = Math.max(1, unit - 2 * dp(2));
+        for (TextView tv : unitKeys) {
+            tv.getLayoutParams().width = keyW;
+            tv.requestLayout();
+        }
+        for (TextView tv : flexKeys) {
+            tv.setMinWidth(keyW);
         }
     }
 
     private void toggleShortcuts() {
-        boolean showShortcuts = shortcutsGroup.getVisibility() != View.VISIBLE;
-        shortcutsGroup.setVisibility(showShortcuts ? View.VISIBLE : View.GONE);
-        keysGroup.setVisibility(showShortcuts ? View.GONE : View.VISIBLE);
-        setKeyColor(starKey, showShortcuts ? COLOR_ONCE : COLOR_KEY);
-        scrollTo(0, 0);
+        showingShortcuts = !showingShortcuts;
+        for (int r = 0; r < rows; r++) {
+            shortcutsGroups[r].setVisibility(showingShortcuts ? View.VISIBLE : View.GONE);
+            keysGroups[r].setVisibility(showingShortcuts ? View.GONE : View.VISIBLE);
+            scrolls[r].scrollTo(0, 0);
+        }
+        setKeyColor(starKey, showingShortcuts ? COLOR_ONCE : COLOR_KEY);
     }
 
     private boolean isModifierActive(int keyCode) {
@@ -147,7 +258,7 @@ public class KeyBar extends HorizontalScrollView {
     /** A custom shortcut: keys pressed in order, released in reverse, on tap release. */
     @SuppressLint("ClickableViewAccessibility")
     private void addShortcut(final Shortcut shortcut) {
-        final TextView tv = makeKey(shortcut.label);
+        final TextView tv = makeKey(shortcut.label, false);
         tv.setOnTouchListener(new OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -185,29 +296,45 @@ public class KeyBar extends HorizontalScrollView {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
-    public static int preferredHeightPx(Context context) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 42, context.getResources().getDisplayMetrics());
-    }
-
     public FrameLayout.LayoutParams makeLayoutParams() {
         return new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
-                preferredHeightPx(getContext()), Gravity.BOTTOM);
+                dp(BASE_ROW_HEIGHT_DP * scale) * rows, Gravity.BOTTOM);
     }
 
     private TextView makeKey(String label) {
+        return makeKey(label, true);
+    }
+
+    /** @param unitWidth true: exactly one grid unit wide; false: at least one unit (long labels). */
+    private TextView makeKey(String label, boolean unitWidth) {
         TextView tv = new TextView(getContext());
         tv.setText(label);
         tv.setTextColor(Color.WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setGravity(Gravity.CENTER);
-        tv.setMinWidth(dp(40));
-        tv.setPadding(dp(8), 0, dp(8), 0);
+        tv.setPadding(dp(2), 0, dp(2), 0);
+        tv.setMaxLines(unitWidth ? 1 : 2);
+        int maxSp = Math.round(15 * scale);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, maxSp);
+        if (unitWidth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Shrink long labels to fit the key
+            tv.setAutoSizeTextTypeUniformWithConfiguration(8, Math.max(9, maxSp), 1, TypedValue.COMPLEX_UNIT_SP);
+        }
         setKeyColor(tv, COLOR_KEY);
 
+        int keyW = Math.max(1, unit - 2 * dp(2));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
+                unitWidth ? keyW : LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
         lp.setMargins(dp(2), 0, dp(2), 0);
+        if (unitWidth) {
+            unitKeys.add(tv);
+        }
+        else {
+            tv.setMinWidth(keyW);
+            tv.setPadding(dp(6), 0, dp(6), 0);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.round(12 * scale));
+            flexKeys.add(tv);
+        }
         currentParent.addView(tv, lp);
         return tv;
     }
@@ -258,7 +385,9 @@ public class KeyBar extends HorizontalScrollView {
                     case MotionEvent.ACTION_DOWN:
                         setKeyColor(tv, COLOR_PRESSED);
                         // Don't let the scroll view steal a held key
-                        requestDisallowInterceptTouchEvent(true);
+                        if (v.getParent() != null) {
+                            v.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
                         callbacks.sendKey(keyCode, true);
                         down = true;
                         return true;
