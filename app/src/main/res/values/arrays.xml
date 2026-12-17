@@ -114,6 +114,16 @@
         <item>neverh265</item>
     </string-array>
 
+    <string-array name="orientation_names">
+        <item>@string/orientation_auto</item>
+        <item>@string/orientation_landscape</item>
+        <item>@string/orientation_portrait</item>
+    </string-array>
+    <string-array name="orientation_values" translatable="false">
+        <item>auto</item>
+        <item>landscape</item>
+        <item>portrait</item>
+    </string-array>
     <string-array name="video_frame_pacing_names">
         <item>@string/pacing_latency</item>
         <item>@string/pacing_balanced</item>

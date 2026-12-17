@@ -36,6 +36,13 @@
             android:entryValues="@array/video_frame_pacing_values"
             android:summary="@string/summary_frame_pacing"
             android:defaultValue="latency" />
+        <ListPreference
+            android:key="list_orientation"
+            android:title="@string/title_orientation_list"
+            android:summary="@string/summary_orientation_list"
+            android:entries="@array/orientation_names"
+            android:entryValues="@array/orientation_values"
+            android:defaultValue="auto" />
         <CheckBoxPreference
             android:key="checkbox_stretch_video"
             android:title="@string/title_checkbox_stretch_video"
