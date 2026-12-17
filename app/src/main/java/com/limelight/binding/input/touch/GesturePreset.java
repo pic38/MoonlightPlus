@@ -48,7 +48,7 @@ public class GesturePreset {
     public static final String PRESET_MOONLIGHT = "moonlight";
     public static final String PRESET_RESTING = "resting";
     public static final String PRESET_CLASSIC = "classic";
-    public static final String DEFAULT_PRESET = PRESET_RESTING;
+    public static final String DEFAULT_PRESET = PRESET_CLASSIC;
 
     private final Map<String, String> actions = new LinkedHashMap<>();
 

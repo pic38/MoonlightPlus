@@ -96,7 +96,7 @@ public class PreferenceConfiguration {
     private static final String TRACKPAD_SENSITIVITY_PREF_STRING = "seekbar_trackpad_sensitivity";
     private static final int DEFAULT_TRACKPAD_SENSITIVITY = 100;
     // MoonlightPlus: touch gesture preset (built-in or custom slot)
-    public static final String GESTURE_PRESET_PREF_STRING = "list_gesture_preset";
+    public static final String GESTURE_PRESET_PREF_STRING = "list_touch_preset";
     // MoonlightPlus: how the view follows the cursor
     private static final String CURSOR_FOLLOW_PREF_STRING = "list_cursor_follow";
     public static final String CURSOR_FOLLOW_ZONE = "zone";
