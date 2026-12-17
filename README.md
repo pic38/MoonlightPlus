@@ -1,35 +1,158 @@
-# Moonlight Android
+# MoonlightPlus
 
-[![AppVeyor Build Status](https://ci.appveyor.com/api/projects/status/232a8tadrrn8jv0k/branch/master?svg=true)](https://ci.appveyor.com/project/cgutman/moonlight-android/branch/master)
-[![Translation Status](https://hosted.weblate.org/widgets/moonlight/-/moonlight-android/svg-badge.svg)](https://hosted.weblate.org/projects/moonlight/moonlight-android/)
+*[Version française plus bas](#français)*
 
-[Moonlight for Android](https://moonlight-stream.org) is an open source client for NVIDIA GameStream and [Sunshine](https://github.com/LizardByte/Sunshine).
+MoonlightPlus is a personal fork of [Moonlight for Android](https://github.com/moonlight-stream/moonlight-android),
+the open source client for [Sunshine](https://github.com/LizardByte/Sunshine) and NVIDIA GameStream.
 
-Moonlight for Android will allow you to stream your full collection of games from your Windows PC to your Android device,
-whether in your own home or over the internet.
+It is made for using a desktop PC from a phone, with the touchscreen most of the time, and sometimes with a physical
+keyboard or mouse. The goal is to make everyday desktop work, and even CAD software, comfortable on a small screen.
 
-Moonlight also has a [PC client](https://github.com/moonlight-stream/moonlight-qt) and [iOS/tvOS client](https://github.com/moonlight-stream/moonlight-ios).
+It installs next to the official Moonlight app (application id `com.limelight.plus`), so both can be used.
 
-You can follow development on our [Discord server](https://moonlight-stream.org/discord) and help translate Moonlight into your language on [Weblate](https://hosted.weblate.org/projects/moonlight/moonlight-android/).
+## Features
 
-## Downloads
-* [Google Play Store](https://play.google.com/store/apps/details?id=com.limelight)
-* [Amazon App Store](https://www.amazon.com/gp/product/B00JK4MFN2)
-* [F-Droid](https://f-droid.org/packages/com.limelight)
-* [APK](https://github.com/moonlight-stream/moonlight-android/releases)
+### Display
+- **Constant zoom** (default): the size of a PC pixel never changes by itself, whether the soft keyboard is open,
+  the phone is rotated or the key bar is resized. The view pans to keep the cursor visible.
+- **Fill height** mode: the PC screen uses the full height of the phone and follows the cursor, shrinking above
+  the soft keyboard. The original **Fit** mode is still available.
+- **Pinch to zoom** from the whole PC screen up to x8, with **magnetic levels**: pixel-perfect x1, x2, x3…,
+  whole screen and full height, with an optional vibration.
+- **Zoom key** in the key bar: tap to cycle whole screen → full height → x1 → x2, long press for the whole screen.
+- **Sharp pixels** (default): nearest-neighbour scaling through OpenGL, aligned on whole pixels.
+  Smooth scaling is still available.
+- **Cursor follow**: the view moves only when the cursor leaves an adjustable central zone, or keeps it centered.
+- **Screen orientation** from the phone's sensors, even when auto-rotate is off, and **portrait mode**.
+- **Full screen** on or off.
+
+### Mouse and trackpad
+- **Trackpad gestures** made for precise work: tap, double tap and hold to drag, long press for right click,
+  resting fingers to pick the button, two fingers to scroll, three fingers for the keyboard…
+- **Gesture presets**: Classic (default), Moonlight and Resting, plus three fully customizable presets.
+- **Pointer speed**: sensitivity, acceleration, and compensation of the zoom level.
+- **Local cursor**: a dot (or arrow) drawn on the phone moves instantly, ahead of the host cursor delayed by
+  the network.
+
+### Keyboard
+- **Always-visible key bar**: Esc, Tab, Ctrl, Alt, Shift, Super, arrows (as a D-pad), Home/End, Page Up/Down,
+  F1–F12… on one or two rows, with adjustable size.
+- **Sticky modifiers**: one tap for the next key, two taps to lock, three taps to release.
+- **Custom shortcuts** (Alt+Tab, Ctrl+C…), one per line in the settings, shown with the ★ key.
+- **PC keyboard layout**: text typed on the phone is translated for a QWERTY, AZERTY or QWERTZ host.
+
+### Settings
+- **Quick settings during the stream** (⚙ key): display mode, gestures, speed, local cursor, key bar,
+  keyboard layout… applied immediately.
+- Settings organized in sub-screens, with a **search** field.
+- App names always shown in the app grid.
+
+## Download
+
+There is no release yet: build the APK yourself (see below).
 
 ## Building
-* Install Android Studio and the Android NDK
-* Run ‘git submodule update --init --recursive’ from within moonlight-android/
-* In moonlight-android/, create a file called ‘local.properties’. Add an ‘ndk.dir=’ property to the local.properties file and set it equal to your NDK directory.
-* Build the APK using Android Studio or gradle
 
-## Authors
+Requirements: JDK 17, Android SDK (platform `android-37.0`) and NDK.
 
-* [Cameron Gutman](https://github.com/cgutman)  
-* [Diego Waxemberg](https://github.com/dwaxemberg)  
-* [Aaron Neyer](https://github.com/Aaronneyer)  
-* [Andrew Hennessy](https://github.com/yetanothername)
+```sh
+git clone --recursive https://github.com/pic38/MoonlightPlus.git
+cd MoonlightPlus
+echo "sdk.dir=/path/to/android/sdk" > local.properties
+./gradlew assembleNonRootDebug
+```
 
-Moonlight is the work of students at [Case Western](http://case.edu) and was
-started as a project at [MHacks](http://mhacks.org).
+The APK is in `app/build/outputs/apk/nonRoot/debug/`.
+
+## Status
+
+This is a personal project, tested with a Linux host running Sunshine and a single Android phone.
+Use it at your own risk. Bug reports are welcome, but there is no support.
+
+## License and credits
+
+MoonlightPlus is licensed under the [GNU GPL v3](LICENSE.txt), like Moonlight.
+
+Moonlight is the work of [Cameron Gutman](https://github.com/cgutman), [Diego Waxemberg](https://github.com/dwaxemberg),
+[Aaron Neyer](https://github.com/Aaronneyer), [Andrew Hennessy](https://github.com/yetanothername) and its contributors.
+Please don't report MoonlightPlus issues to the Moonlight project.
+
+---
+
+# Français
+
+MoonlightPlus est un fork personnel de [Moonlight pour Android](https://github.com/moonlight-stream/moonlight-android),
+le client libre pour [Sunshine](https://github.com/LizardByte/Sunshine) et NVIDIA GameStream.
+
+Il est fait pour utiliser un PC de bureau depuis un téléphone, surtout à l'écran tactile, et parfois avec un clavier
+ou une souris physiques. L'objectif : rendre confortable le travail de bureau courant, et même la CAO, sur un petit écran.
+
+Il s'installe à côté de l'application Moonlight officielle (identifiant `com.limelight.plus`) : les deux peuvent cohabiter.
+
+## Fonctionnalités
+
+### Affichage
+- **Zoom constant** (par défaut) : la taille d'un pixel du PC ne change jamais d'elle-même, que le clavier soit
+  ouvert, le téléphone tourné ou la barre de touches redimensionnée. La vue se décale pour garder le curseur visible.
+- Mode **Remplir la hauteur** : l'écran du PC occupe toute la hauteur du téléphone et suit le curseur, en se réduisant
+  au-dessus du clavier. Le mode **Adapter** d'origine reste disponible.
+- **Zoom par pincement** de l'écran entier jusqu'à x8, avec des **niveaux aimantés** : x1, x2, x3… au pixel près,
+  écran entier et hauteur remplie, avec une vibration désactivable.
+- **Touche de zoom** dans la barre : un appui alterne écran entier → hauteur remplie → x1 → x2,
+  un appui long affiche l'écran entier.
+- **Pixels nets** (par défaut) : mise à l'échelle sans lissage via OpenGL, alignée sur les pixels entiers.
+  Le lissage reste disponible.
+- **Suivi du curseur** : la vue ne bouge que quand le curseur sort d'une zone centrale réglable, ou le garde au centre.
+- **Orientation** selon les capteurs du téléphone, même avec la rotation automatique désactivée, et **mode portrait**.
+- **Plein écran** activable ou non.
+
+### Souris et trackpad
+- **Gestes de trackpad** pensés pour le travail précis : tap, double tap maintenu pour glisser, appui long pour
+  le clic droit, doigts posés pour choisir le bouton, deux doigts pour défiler, trois doigts pour le clavier…
+- **Presets de gestes** : Classique (par défaut), Moonlight et Doigts posés, plus trois presets entièrement personnalisables.
+- **Vitesse du pointeur** : sensibilité, accélération, et compensation du niveau de zoom.
+- **Curseur local** : un point (ou une flèche) dessiné sur le téléphone bouge instantanément, en avance sur le curseur
+  du PC retardé par le réseau.
+
+### Clavier
+- **Barre de touches toujours visible** : Échap, Tab, Ctrl, Alt, Maj, Super, flèches (en pavé directionnel),
+  Début/Fin, Pg↑/Pg↓, F1–F12… sur une ou deux rangées, à la taille réglable.
+- **Modificateurs collants** : un appui pour la touche suivante, deux pour verrouiller, trois pour relâcher.
+- **Raccourcis personnalisés** (Alt+Tab, Ctrl+C…), un par ligne dans les paramètres, affichés avec la touche ★.
+- **Disposition du clavier du PC** : le texte tapé sur le téléphone est traduit pour un PC en QWERTY, AZERTY ou QWERTZ.
+
+### Paramètres
+- **Réglages rapides pendant le stream** (touche ⚙) : mode d'affichage, gestes, vitesse, curseur local,
+  barre de touches, disposition du clavier… appliqués immédiatement.
+- Paramètres organisés en sous-menus, avec un champ de **recherche**.
+- Nom des applications toujours affiché dans la grille.
+
+## Téléchargement
+
+Pas encore de version publiée : compilez l'APK vous-même (voir ci-dessous).
+
+## Compilation
+
+Prérequis : JDK 17, SDK Android (plateforme `android-37.0`) et NDK.
+
+```sh
+git clone --recursive https://github.com/pic38/MoonlightPlus.git
+cd MoonlightPlus
+echo "sdk.dir=/chemin/vers/le/sdk/android" > local.properties
+./gradlew assembleNonRootDebug
+```
+
+L'APK se trouve dans `app/build/outputs/apk/nonRoot/debug/`.
+
+## État du projet
+
+Projet personnel, testé avec un PC Linux sous Sunshine et un seul téléphone Android. À utiliser à vos risques.
+Les signalements de bugs sont les bienvenus, mais aucun support n'est assuré.
+
+## Licence et crédits
+
+MoonlightPlus est distribué sous licence [GNU GPL v3](LICENSE.txt), comme Moonlight.
+
+Moonlight est l'œuvre de [Cameron Gutman](https://github.com/cgutman), [Diego Waxemberg](https://github.com/dwaxemberg),
+[Aaron Neyer](https://github.com/Aaronneyer), [Andrew Hennessy](https://github.com/yetanothername) et de ses contributeurs.
+Merci de ne pas signaler les problèmes de MoonlightPlus au projet Moonlight.
