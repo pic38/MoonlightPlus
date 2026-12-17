@@ -55,6 +55,16 @@
             android:title="@string/title_checkbox_key_bar"
             android:summary="@string/summary_checkbox_key_bar"
             android:defaultValue="true" />
+        <EditTextPreference
+            android:key="edit_custom_shortcuts"
+            android:dependency="checkbox_key_bar"
+            android:title="@string/title_custom_shortcuts"
+            android:summary="@string/summary_custom_shortcuts"
+            android:dialogMessage="@string/dialog_custom_shortcuts"
+            android:defaultValue="@string/default_custom_shortcuts"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:minLines="6"
+            android:gravity="top" />
         <CheckBoxPreference
             android:key="checkbox_smooth_scaling"
             android:title="@string/title_checkbox_smooth_scaling"

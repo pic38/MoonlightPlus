@@ -20,10 +20,14 @@
     <TextView
         android:id="@+id/grid_text"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/grid_overlay"
-        android:layout_margin="5dp"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:background="#B0000000"
+        android:padding="4dp"
+        android:maxLines="2"
+        android:ellipsize="end"
         android:gravity="center"
+        android:textColor="#FFFFFFFF"
         android:textSize="18sp">
     </TextView>
 </RelativeLayout>

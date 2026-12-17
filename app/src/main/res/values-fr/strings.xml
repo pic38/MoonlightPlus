@@ -136,6 +136,9 @@
     <string name="display_mode_fit">Adapter (tout l\'écran)</string>
     <string name="title_checkbox_key_bar">Barre de touches</string>
     <string name="summary_checkbox_key_bar">Barre toujours visible : Échap, Tab, Ctrl, Alt, Maj, Super, flèches, F1-F12. Modificateurs : 1 tap = touche suivante, 2 taps = verrouillé, 3 taps = relâché.</string>
+    <string name="title_custom_shortcuts">Raccourcis personnalisés</string>
+    <string name="summary_custom_shortcuts">Affichés dans la barre de touches avec le bouton ★</string>
+    <string name="dialog_custom_shortcuts">Un raccourci par ligne, avec un nom facultatif : \"Copier = Ctrl+C\". Touches : Ctrl, Alt, AltGr, Maj, Super, Tab, Échap, Entrée, Espace, Retour, Suppr, Inser, Début, Fin, PgPréc, PgSuiv, Gauche, Droite, Haut, Bas, Impr, F1-F12, A-Z, 0-9, - = + , . /</string>
     <string name="title_checkbox_smooth_scaling">Lisser les pixels</string>
     <string name="summary_checkbox_smooth_scaling">Désactivé : pixels nets quand l\'image est agrandie ou zoomée (pincement à deux doigts). Activé : image lissée, comme dans Moonlight d\'origine. Toujours lissé en HDR.</string>
     <string name="orientation_landscape">Paysage</string>

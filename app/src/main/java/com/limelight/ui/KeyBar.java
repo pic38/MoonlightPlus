@@ -15,6 +15,8 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.List;
+
 /**
  * MoonlightPlus: always-visible bar of keys missing from phone keyboards.
  *
@@ -41,6 +43,10 @@ public class KeyBar extends HorizontalScrollView {
 
     private final Callbacks callbacks;
     private final LinearLayout row;
+    // MoonlightPlus: the bar shows either the keys or the custom shortcuts (toggled with ★)
+    private final LinearLayout keysGroup, shortcutsGroup;
+    private LinearLayout currentParent;
+    private TextView starKey;
 
     private static class Modifier {
         final int keyCode;
@@ -55,7 +61,7 @@ public class KeyBar extends HorizontalScrollView {
 
     private final Modifier[] modifiers = new Modifier[4];
 
-    public KeyBar(Context context, Callbacks callbacks) {
+    public KeyBar(Context context, Callbacks callbacks, List<Shortcut> shortcuts) {
         super(context);
         this.callbacks = callbacks;
 
@@ -69,12 +75,36 @@ public class KeyBar extends HorizontalScrollView {
         row.setPadding(pad, pad, pad, pad);
         addView(row, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT));
 
+        currentParent = row;
         addAction("⌨", new Runnable() { // keyboard symbol
             @Override
             public void run() {
                 KeyBar.this.callbacks.toggleSoftKeyboard();
             }
         });
+        starKey = addAction("★", new Runnable() { // custom shortcuts
+            @Override
+            public void run() {
+                toggleShortcuts();
+            }
+        });
+
+        keysGroup = new LinearLayout(context);
+        keysGroup.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(keysGroup, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        shortcutsGroup = new LinearLayout(context);
+        shortcutsGroup.setOrientation(LinearLayout.HORIZONTAL);
+        shortcutsGroup.setVisibility(View.GONE);
+        row.addView(shortcutsGroup, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+
+        currentParent = shortcutsGroup;
+        for (Shortcut sc : shortcuts) {
+            addShortcut(sc);
+        }
+
+        currentParent = keysGroup;
         addTapKey("Échap", KeyEvent.KEYCODE_ESCAPE);
         addTapKey("Tab", KeyEvent.KEYCODE_TAB);
         modifiers[0] = addModifier("Ctrl", KeyEvent.KEYCODE_CTRL_LEFT);
@@ -95,6 +125,60 @@ public class KeyBar extends HorizontalScrollView {
         for (int i = 1; i <= 12; i++) {
             addTapKey("F" + i, KeyEvent.KEYCODE_F1 + i - 1);
         }
+    }
+
+    private void toggleShortcuts() {
+        boolean showShortcuts = shortcutsGroup.getVisibility() != View.VISIBLE;
+        shortcutsGroup.setVisibility(showShortcuts ? View.VISIBLE : View.GONE);
+        keysGroup.setVisibility(showShortcuts ? View.GONE : View.VISIBLE);
+        setKeyColor(starKey, showShortcuts ? COLOR_ONCE : COLOR_KEY);
+        scrollTo(0, 0);
+    }
+
+    private boolean isModifierActive(int keyCode) {
+        for (Modifier m : modifiers) {
+            if (m != null && m.keyCode == keyCode && m.state != STATE_OFF) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A custom shortcut: keys pressed in order, released in reverse, on tap release. */
+    @SuppressLint("ClickableViewAccessibility")
+    private void addShortcut(final Shortcut shortcut) {
+        final TextView tv = makeKey(shortcut.label);
+        tv.setOnTouchListener(new OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        setKeyColor(tv, COLOR_PRESSED);
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        setKeyColor(tv, COLOR_KEY);
+                        // Modifiers already held by the bar stay held
+                        boolean[] skip = new boolean[shortcut.keyCodes.length];
+                        for (int i = 0; i < shortcut.keyCodes.length; i++) {
+                            skip[i] = isModifierActive(shortcut.keyCodes[i]);
+                            if (!skip[i]) {
+                                callbacks.sendKey(shortcut.keyCodes[i], true);
+                            }
+                        }
+                        for (int i = shortcut.keyCodes.length - 1; i >= 0; i--) {
+                            if (!skip[i]) {
+                                callbacks.sendKey(shortcut.keyCodes[i], false);
+                            }
+                        }
+                        onNonModifierKeyUp();
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        setKeyColor(tv, COLOR_KEY);
+                        return true;
+                }
+                return true;
+            }
+        });
     }
 
     private int dp(float v) {
@@ -124,7 +208,7 @@ public class KeyBar extends HorizontalScrollView {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
         lp.setMargins(dp(2), 0, dp(2), 0);
-        row.addView(tv, lp);
+        currentParent.addView(tv, lp);
         return tv;
     }
 
@@ -193,7 +277,7 @@ public class KeyBar extends HorizontalScrollView {
         });
     }
 
-    private void addAction(String label, final Runnable action) {
+    private TextView addAction(String label, final Runnable action) {
         TextView tv = makeKey(label);
         tv.setOnClickListener(new OnClickListener() {
             @Override
@@ -201,6 +285,7 @@ public class KeyBar extends HorizontalScrollView {
                 action.run();
             }
         });
+        return tv;
     }
 
     private Modifier addModifier(String label, int keyCode) {

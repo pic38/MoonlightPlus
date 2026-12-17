@@ -90,6 +90,8 @@ public class PreferenceConfiguration {
     // MoonlightPlus: always-visible key bar (Esc, Tab, sticky modifiers, arrows...)
     private static final String KEY_BAR_PREF_STRING = "checkbox_key_bar";
     private static final boolean DEFAULT_KEY_BAR = true;
+    // MoonlightPlus: custom shortcuts of the key bar, one per line ("Label = Ctrl+C")
+    private static final String CUSTOM_SHORTCUTS_PREF_STRING = "edit_custom_shortcuts";
     private static final boolean DEFAULT_SOPS = true;
     private static final boolean DEFAULT_DISABLE_TOASTS = false;
     private static final boolean DEFAULT_HOST_AUDIO = false;
@@ -150,6 +152,7 @@ public class PreferenceConfiguration {
     public String displayMode;
     public boolean smoothScaling;
     public boolean keyBar;
+    public String customShortcuts;
     public String language;
     public boolean smallIconMode, multiController, usbDriver, flipFaceButtons;
     public boolean onscreenController;
@@ -600,6 +603,8 @@ public class PreferenceConfiguration {
         config.displayMode = prefs.getString(DISPLAY_MODE_PREF_STRING, DEFAULT_DISPLAY_MODE);
         config.smoothScaling = prefs.getBoolean(SMOOTH_SCALING_PREF_STRING, DEFAULT_SMOOTH_SCALING);
         config.keyBar = prefs.getBoolean(KEY_BAR_PREF_STRING, DEFAULT_KEY_BAR);
+        config.customShortcuts = prefs.getString(CUSTOM_SHORTCUTS_PREF_STRING,
+                context.getString(com.limelight.R.string.default_custom_shortcuts));
         config.playHostAudio = prefs.getBoolean(HOST_AUDIO_PREF_STRING, DEFAULT_HOST_AUDIO);
         config.smallIconMode = prefs.getBoolean(SMALL_ICONS_PREF_STRING, getDefaultSmallMode(context));
         config.multiController = prefs.getBoolean(MULTI_CONTROLLER_PREF_STRING, DEFAULT_MULTI_CONTROLLER);

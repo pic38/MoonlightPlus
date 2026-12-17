@@ -35,6 +35,7 @@ import com.limelight.ui.StreamViewport;
 import com.limelight.ui.VirtualCursor;
 import com.limelight.ui.VideoScaler;
 import com.limelight.ui.KeyBar;
+import com.limelight.ui.Shortcut;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -549,7 +550,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 public void toggleSoftKeyboard() {
                     toggleKeyboard();
                 }
-            });
+            }, Shortcut.parseList(prefConfig.customShortcuts));
             ((FrameLayout) streamView.getParent()).addView(keyBar, keyBar.makeLayoutParams());
             if (viewport != null) {
                 viewport.setBottomBar(keyBar);
