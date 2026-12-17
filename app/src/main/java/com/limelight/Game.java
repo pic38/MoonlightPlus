@@ -110,6 +110,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     // MoonlightPlus: stream placement (fill height, panning) and client-side cursor
     private StreamViewport viewport;
     private VirtualCursor virtualCursor;
+    private TextView zoomIndicator;
+    private com.limelight.ui.LocalCursorView localCursorView;
     // View matching the displayed stream rectangle (StreamView itself, or a placeholder when the
     // GL scaler draws the video into a full-screen StreamView)
     private View geomView;
@@ -128,7 +130,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     // MoonlightPlus: pinch to zoom
     private static final int PINCH_NONE = 0, PINCH_UNDECIDED = 1, PINCH_ZOOMING = 2, PINCH_SCROLLING = 3;
     private int pinchState = PINCH_NONE;
-    private float pinchStartSpan, pinchStartZoom, pinchStartCx, pinchStartCy;
+    private float pinchStartSpan, pinchLastSpan, pinchStartCx, pinchStartCy;
     private long threeFingerDownTime = 0;
 
     private static final int REFERENCE_HORIZ_RES = 1280;
@@ -536,8 +538,19 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // MoonlightPlus: when the stream can be larger than the screen, we need to know where
         // the cursor is, so we drive it with absolute positions from a client-side cursor.
-        if (viewport != null && viewport.getMode() == StreamViewport.Mode.FILL_HEIGHT) {
+        if (viewport != null && viewport.getMode() != StreamViewport.Mode.FIT) {
             virtualCursor = new VirtualCursor(conn, viewport, prefConfig.width, prefConfig.height);
+
+            // MoonlightPlus: local cursor drawn immediately, ahead of the (delayed) host cursor
+            ViewGroup cursorParent = (ViewGroup) geomView.getParent();
+            localCursorView = new com.limelight.ui.LocalCursorView(this);
+            cursorParent.addView(localCursorView, cursorParent.indexOfChild(geomView) + 1,
+                    new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT));
+            localCursorView.setVisibility(prefConfig.localCursor ? View.VISIBLE : View.GONE);
+            localCursorView.setDot("dot".equals(prefConfig.localCursorStyle));
+            viewport.addGeometryListener(localCursorView);
+            virtualCursor.setPositionListener(localCursorView);
         }
 
         // Initialize touch contexts
@@ -1065,7 +1078,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
             viewport = new StreamViewport(geomView, prefConfig.width, prefConfig.height,
                     PreferenceConfiguration.DISPLAY_MODE_FIT.equals(prefConfig.displayMode) ?
-                            StreamViewport.Mode.FIT : StreamViewport.Mode.FILL_HEIGHT);
+                            StreamViewport.Mode.FIT : scalingMode(prefConfig));
+            float savedScale = android.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                    .getFloat(PreferenceConfiguration.CONSTANT_SCALE_PREF_STRING, StreamViewport.DEFAULT_SCALE);
+            viewport.setInitialScale(savedScale > 0.05f && savedScale < 100f ? savedScale : StreamViewport.DEFAULT_SCALE);
+            viewport.setZoomListener(this::onZoomChanged);
             viewport.setCentralZone(PreferenceConfiguration.CURSOR_FOLLOW_CENTER.equals(prefConfig.cursorFollow) ?
                     0f : prefConfig.centerZonePercent / 100.0f);
         }
@@ -1182,6 +1199,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     protected void onPause() {
+        saveConstantZoom();
+
         if (isFinishing()) {
             // Stop any further input device notifications before we lose focus (and pointer capture)
             if (controllerHandler != null) {
@@ -2312,7 +2331,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 if (event.getPointerCount() == 2 && pinchState == PINCH_NONE) {
                     pinchState = PINCH_UNDECIDED;
                     pinchStartSpan = pointerSpan(event);
-                    pinchStartZoom = viewport.getZoom();
                     pinchStartCx = (event.getX(0) + event.getX(1)) / 2;
                     pinchStartCy = (event.getY(0) + event.getY(1)) / 2;
                     return false;
@@ -2346,7 +2364,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                                     (pinchStartCx - geomView.getX()) / geomView.getWidth(),
                                     (pinchStartCy - geomView.getY()) / geomView.getHeight());
                         }
-                        pinchStartSpan = span;
+                        pinchLastSpan = span;
+                        viewport.beginPinch();
                     }
                     else if (centroidMove > 24 * density) {
                         pinchState = PINCH_SCROLLING;
@@ -2358,8 +2377,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     }
                 }
                 if (pinchState == PINCH_ZOOMING) {
-                    float zoom = pinchStartZoom * pointerSpan(event) / pinchStartSpan;
-                    viewport.setZoom(zoom);
+                    float span = pointerSpan(event);
+                    viewport.pinch(span / pinchLastSpan);
+                    pinchLastSpan = span;
                     return true;
                 }
                 return false;
@@ -2522,10 +2542,88 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     }
                 });
             }
+
+            @Override
+            public void cycleZoom() {
+                if (viewport != null) {
+                    viewport.cycleZoom();
+                }
+            }
+
+            @Override
+            public void showWholeScreen() {
+                if (viewport != null) {
+                    viewport.showWholeScreen();
+                }
+            }
         }, Shortcut.parseList(prefConfig.customShortcuts), prefConfig.keyBarRows, prefConfig.keyBarSize / 100.0f);
         container.addView(keyBar, keyBar.makeLayoutParams());
         if (viewport != null) {
             viewport.setBottomBar(keyBar);
+            keyBar.setZoomLabel(zoomText(viewport.getScale()));
+        }
+    }
+
+    private static StreamViewport.Mode scalingMode(PreferenceConfiguration config) {
+        return PreferenceConfiguration.DISPLAY_MODE_FILL_HEIGHT.equals(config.displayMode) ?
+                StreamViewport.Mode.FILL_HEIGHT : StreamViewport.Mode.CONSTANT;
+    }
+
+    private static String zoomText(double scale) {
+        long rounded = Math.round(scale);
+        return rounded >= 1 && Math.abs(scale - rounded) < 0.001 ?
+                "x" + rounded : String.format(java.util.Locale.getDefault(), "x%.2f", scale);
+    }
+
+    // MoonlightPlus: zoom key label, short level indicator and magnet vibration
+    private void onZoomChanged(double scale, boolean whole, boolean fill, boolean byUser, boolean caught) {
+        final String text = zoomText(scale);
+        // May be called during a layout pass: change the views afterwards
+        streamView.post(() -> {
+            if (keyBar != null) {
+                keyBar.setZoomLabel(text);
+            }
+        });
+        if (!byUser) {
+            return;
+        }
+        FrameLayout container = (FrameLayout) streamView.getParent();
+        if (zoomIndicator == null) {
+            float dp = getResources().getDisplayMetrics().density;
+            zoomIndicator = new TextView(this);
+            zoomIndicator.setTextColor(0xFFFFFFFF);
+            zoomIndicator.setTextSize(18);
+            zoomIndicator.setPadding((int) (16 * dp), (int) (8 * dp), (int) (16 * dp), (int) (8 * dp));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xC0202020);
+            bg.setCornerRadius(20 * dp);
+            zoomIndicator.setBackground(bg);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = (int) (64 * dp);
+            container.addView(zoomIndicator, lp);
+        }
+        String label = text;
+        if (whole || fill) {
+            label = getString(whole ? R.string.zoom_whole_screen : R.string.zoom_fill_height) + " · " + text;
+        }
+        if (!label.contentEquals(zoomIndicator.getText())) {
+            zoomIndicator.setText(label);
+        }
+        zoomIndicator.animate().cancel();
+        zoomIndicator.setAlpha(1f);
+        zoomIndicator.animate().alpha(0f).setStartDelay(600).setDuration(200).start();
+
+        if (caught && prefConfig.zoomHaptic) {
+            container.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        }
+    }
+
+    // The zoom of the constant mode is kept for the next session
+    private void saveConstantZoom() {
+        if (viewport != null && viewport.getMode() == StreamViewport.Mode.CONSTANT) {
+            android.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
+                    .putFloat(PreferenceConfiguration.CONSTANT_SCALE_PREF_STRING, (float) viewport.getScale()).apply();
         }
     }
 
@@ -2543,6 +2641,18 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (!latest.hostKeyboardLayout.equals(prefConfig.hostKeyboardLayout)) {
             prefConfig.hostKeyboardLayout = latest.hostKeyboardLayout;
             hostLayout = HostKeyboardLayout.forName(latest.hostKeyboardLayout);
+        }
+        prefConfig.zoomHaptic = latest.zoomHaptic;
+        if (viewport != null && viewport.getMode() != StreamViewport.Mode.FIT &&
+                !latest.displayMode.equals(prefConfig.displayMode)) {
+            prefConfig.displayMode = latest.displayMode;
+            saveConstantZoom();
+            viewport.setMode(scalingMode(latest));
+        }
+        prefConfig.localCursor = latest.localCursor;
+        if (localCursorView != null) {
+            localCursorView.setVisibility(latest.localCursor ? View.VISIBLE : View.GONE);
+            localCursorView.setDot("dot".equals(latest.localCursorStyle));
         }
         if (latest.fullscreen != prefConfig.fullscreen) {
             prefConfig.fullscreen = latest.fullscreen;

@@ -159,8 +159,13 @@
     <string name="orientation_sensor">Sensors (ignore rotation lock)</string>
     <string name="orientation_auto">Auto (respect rotation lock)</string>
     <string name="title_display_mode_list">Display mode</string>
-    <string name="summary_display_mode_list">Fill height: the PC screen uses the full height (above the keyboard when it is open) and the view follows the cursor. Fit: the whole PC screen is visible.</string>
+    <string name="summary_display_mode_list">Constant zoom: the size of the PC pixels never changes with the keyboard or rotation. Fill height: the PC screen uses the full height (above the keyboard when it is open) and the view follows the cursor. Fit: the whole PC screen is visible.</string>
     <string name="display_mode_fill_height">Fill height (follow cursor)</string>
+    <string name="display_mode_constant">Constant zoom</string>
+    <string name="title_checkbox_zoom_haptic">Zoom vibration</string>
+    <string name="summary_checkbox_zoom_haptic">Vibrate when the pinch zoom catches a magnetic level (x1, x2, whole screen...)</string>
+    <string name="zoom_whole_screen">Whole screen</string>
+    <string name="zoom_fill_height">Full height</string>
     <string name="display_mode_fit">Fit whole screen</string>
     <string name="title_checkbox_key_bar">Key bar</string>
     <string name="summary_checkbox_key_bar">Always-visible bar: Esc, Tab, Ctrl, Alt, Shift, Super, arrows, F1-F12. Modifiers: 1 tap = next key, 2 taps = locked, 3 taps = off.</string>
@@ -402,8 +407,14 @@
     <string name="key_bar_rows_2">2 rows (with arrow pad)</string>
     <string name="quick_settings_title">Quick settings</string>
     <string name="quick_settings_close">Close</string>
-    <string name="quick_settings_note">Other settings (resolution, display mode, sharp pixels...) are in the app settings and apply to the next session.</string>
+    <string name="quick_settings_note">Other settings (resolution, sharp pixels...) are in the app settings and apply to the next session.</string>
     <string name="title_checkbox_fullscreen">Full screen</string>
+    <string name="title_checkbox_local_cursor">Local cursor</string>
+    <string name="title_local_cursor_style">Local cursor style</string>
+    <string name="summary_local_cursor_style">%s</string>
+    <string name="local_cursor_style_arrow">Arrow</string>
+    <string name="local_cursor_style_dot">Small dot</string>
+    <string name="summary_checkbox_local_cursor">Draw a cursor on the phone that moves instantly, without waiting for the stream (useful with latency)</string>
     <string name="summary_checkbox_fullscreen">Hide the status and navigation bars during the stream</string>
     <string name="title_host_keyboard_layout">PC keyboard layout</string>
     <string name="summary_host_keyboard_layout">Layout used by the PC during the stream. QWERTY sends keys unchanged (original behaviour); AZERTY/QWERTZ translate typed characters so that they come out right.</string>

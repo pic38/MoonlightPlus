@@ -35,6 +35,9 @@ public class KeyBar extends LinearLayout {
         void toggleSoftKeyboard();
         /** MoonlightPlus: open the in-stream quick settings. */
         void openQuickSettings();
+        /** MoonlightPlus: zoom key, tap and long press. */
+        void cycleZoom();
+        void showWholeScreen();
     }
 
     private static final int STATE_OFF = 0, STATE_ONCE = 1, STATE_LOCKED = 2;
@@ -54,7 +57,7 @@ public class KeyBar extends LinearLayout {
     private final HorizontalScrollView[] scrolls;
     private final LinearLayout[] keysGroups, shortcutsGroups;
     private LinearLayout currentParent;
-    private TextView starKey;
+    private TextView starKey, zoomKey;
     private boolean showingShortcuts;
 
     private static class Modifier {
@@ -124,6 +127,19 @@ public class KeyBar extends LinearLayout {
                     @Override
                     public void run() {
                         toggleShortcuts();
+                    }
+                });
+                zoomKey = addAction("x?", new Runnable() { // zoom level
+                    @Override
+                    public void run() {
+                        KeyBar.this.callbacks.cycleZoom();
+                    }
+                });
+                zoomKey.setOnLongClickListener(new OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View v) {
+                        KeyBar.this.callbacks.showWholeScreen();
+                        return true;
                     }
                 });
                 addAction("⚙", new Runnable() { // quick settings
@@ -222,6 +238,12 @@ public class KeyBar extends LinearLayout {
                     applyUnit();
                 }
             });
+        }
+    }
+
+    public void setZoomLabel(String label) {
+        if (!label.contentEquals(zoomKey.getText())) {
+            zoomKey.setText(label);
         }
     }
 

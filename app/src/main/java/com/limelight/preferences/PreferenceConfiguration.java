@@ -80,10 +80,13 @@ public class PreferenceConfiguration {
     public static final String ORIENTATION_PORTRAIT = "portrait";
     private static final String DEFAULT_ORIENTATION = ORIENTATION_SENSOR;
     // MoonlightPlus: how the PC screen is placed (fill the height and pan, or fit everything)
-    private static final String DISPLAY_MODE_PREF_STRING = "list_display_mode";
+    public static final String DISPLAY_MODE_PREF_STRING = "list_view_mode";
     public static final String DISPLAY_MODE_FILL_HEIGHT = "fill_height";
     public static final String DISPLAY_MODE_FIT = "fit";
-    private static final String DEFAULT_DISPLAY_MODE = DISPLAY_MODE_FILL_HEIGHT;
+    public static final String DISPLAY_MODE_CONSTANT = "constant";
+    public static final String DEFAULT_DISPLAY_MODE = DISPLAY_MODE_CONSTANT;
+    public static final String ZOOM_HAPTIC_PREF_STRING = "checkbox_zoom_haptic";
+    public static final String CONSTANT_SCALE_PREF_STRING = "constant_zoom_scale";
     // MoonlightPlus: bilinear smoothing when scaling (off = sharp nearest-neighbour pixels)
     private static final String SMOOTH_SCALING_PREF_STRING = "checkbox_smooth_scaling";
     private static final boolean DEFAULT_SMOOTH_SCALING = false;
@@ -106,6 +109,8 @@ public class PreferenceConfiguration {
     public static final String DEFAULT_KEY_BAR_ROWS = "2";
     // MoonlightPlus: full screen (immersive) or system bars visible
     public static final String FULLSCREEN_PREF_STRING = "checkbox_fullscreen";
+    public static final String LOCAL_CURSOR_PREF_STRING = "checkbox_local_cursor";
+    public static final String LOCAL_CURSOR_STYLE_PREF_STRING = "list_local_cursor_shape";
     // MoonlightPlus: keyboard layout of the host, for typed characters
     public static final String HOST_KEYBOARD_LAYOUT_PREF_STRING = "list_host_keyboard_layout";
     // MoonlightPlus: touch gesture preset (built-in or custom slot)
@@ -174,6 +179,7 @@ public class PreferenceConfiguration {
     public boolean stretchVideo, enableSops, playHostAudio, disableWarnings;
     public String orientation;
     public String displayMode;
+    public boolean zoomHaptic;
     public boolean smoothScaling;
     public boolean keyBar;
     public String customShortcuts;
@@ -183,6 +189,8 @@ public class PreferenceConfiguration {
     public int keyBarSize;
     public int keyBarRows;
     public boolean fullscreen;
+    public boolean localCursor;
+    public String localCursorStyle;
     public String hostKeyboardLayout;
     public String gesturePreset;
     public String cursorFollow;
@@ -635,6 +643,7 @@ public class PreferenceConfiguration {
         config.stretchVideo = prefs.getBoolean(STRETCH_PREF_STRING, DEFAULT_STRETCH);
         config.orientation = prefs.getString(ORIENTATION_PREF_STRING, DEFAULT_ORIENTATION);
         config.displayMode = prefs.getString(DISPLAY_MODE_PREF_STRING, DEFAULT_DISPLAY_MODE);
+        config.zoomHaptic = prefs.getBoolean(ZOOM_HAPTIC_PREF_STRING, true);
         config.smoothScaling = prefs.getBoolean(SMOOTH_SCALING_PREF_STRING, DEFAULT_SMOOTH_SCALING);
         config.keyBar = prefs.getBoolean(KEY_BAR_PREF_STRING, DEFAULT_KEY_BAR);
         config.trackpadSensitivity = prefs.getInt(TRACKPAD_SENSITIVITY_PREF_STRING, DEFAULT_TRACKPAD_SENSITIVITY);
@@ -642,6 +651,8 @@ public class PreferenceConfiguration {
         config.zoomCompensation = prefs.getInt(ZOOM_COMPENSATION_PREF_STRING, DEFAULT_ZOOM_COMPENSATION);
         config.keyBarSize = prefs.getInt(KEY_BAR_SIZE_PREF_STRING, DEFAULT_KEY_BAR_SIZE);
         config.fullscreen = prefs.getBoolean(FULLSCREEN_PREF_STRING, true);
+        config.localCursor = prefs.getBoolean(LOCAL_CURSOR_PREF_STRING, true);
+        config.localCursorStyle = prefs.getString(LOCAL_CURSOR_STYLE_PREF_STRING, "dot");
         config.hostKeyboardLayout = prefs.getString(HOST_KEYBOARD_LAYOUT_PREF_STRING, "qwerty");
         try {
             config.keyBarRows = Integer.parseInt(prefs.getString(KEY_BAR_ROWS_PREF_STRING, DEFAULT_KEY_BAR_ROWS));

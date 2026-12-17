@@ -39,7 +39,8 @@ public class VideoScaler implements SurfaceTexture.OnFrameAvailableListener {
 
     private static final String FRAGMENT_SHADER =
             "#extension GL_OES_EGL_image_external : require\n" +
-            "precision mediump float;\n" +
+            // mediump (16 bits) can't address every pixel of a 1080p image
+            "precision highp float;\n" +
             "varying vec2 vTex;\n" +
             "uniform samplerExternalOES uTex;\n" +
             "void main() {\n" +
@@ -153,10 +154,39 @@ public class VideoScaler implements SurfaceTexture.OnFrameAvailableListener {
         try {
             surfaceTexture.updateTexImage();
             surfaceTexture.getTransformMatrix(texMatrix);
+            undoCropShrink(0, streamW);
+            undoCropShrink(5, streamH);
             haveFrame = true;
             draw();
         } catch (RuntimeException e) {
             LimeLog.warning("VideoScaler frame error: " + e);
+        }
+    }
+
+    /**
+     * When the decoder buffer is larger than the image (e.g. 1088 lines for 1080), SurfaceTexture
+     * shrinks the crop by up to one pixel on each side for bilinear filtering. That stretches the
+     * image slightly and breaks the pixel-perfect scales, so restore the exact crop.
+     */
+    private void undoCropShrink(int i, int size) {
+        if (!nearest) {
+            return;
+        }
+        float s = texMatrix[i];
+        int t = 12 + i / 5;
+        if (Math.abs(s) >= 0.99999f || Math.abs(s) < 0.1f) {
+            return; // no crop (or a rotated image)
+        }
+        float[] shrinks = { 2f, 1f };
+        for (float shrink : shrinks) {
+            double buffer = (size - shrink) / Math.abs(s);
+            // Buffers have an even size
+            if (Math.abs(buffer - 2 * Math.rint(buffer / 2)) < 0.003) {
+                float exact = Math.copySign((float) (size / buffer), s);
+                texMatrix[t] += (s - exact) / 2; // same center
+                texMatrix[i] = exact;
+                return;
+            }
         }
     }
 

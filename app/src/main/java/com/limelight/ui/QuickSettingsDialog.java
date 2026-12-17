@@ -53,6 +53,14 @@ public class QuickSettingsDialog {
     }
 
     private void build() {
+        // Switching to or from "fit" needs a new session (different cursor handling)
+        if (!PreferenceConfiguration.DISPLAY_MODE_FIT.equals(prefs.getString(
+                PreferenceConfiguration.DISPLAY_MODE_PREF_STRING, PreferenceConfiguration.DEFAULT_DISPLAY_MODE))) {
+            addList(R.string.title_display_mode_list, PreferenceConfiguration.DISPLAY_MODE_PREF_STRING,
+                    R.array.live_display_mode_names, R.array.live_display_mode_values,
+                    PreferenceConfiguration.DEFAULT_DISPLAY_MODE);
+        }
+        addCheck(R.string.title_checkbox_zoom_haptic, PreferenceConfiguration.ZOOM_HAPTIC_PREF_STRING, true);
         addList(R.string.title_gesture_preset, PreferenceConfiguration.GESTURE_PRESET_PREF_STRING,
                 R.array.gesture_preset_names, R.array.gesture_preset_values, GesturePreset.DEFAULT_PRESET);
         addSeek(R.string.title_trackpad_sensitivity, PreferenceConfiguration.TRACKPAD_SENSITIVITY_PREF_STRING,
@@ -65,6 +73,9 @@ public class QuickSettingsDialog {
                 R.array.cursor_follow_names, R.array.cursor_follow_values, PreferenceConfiguration.CURSOR_FOLLOW_ZONE);
         addSeek(R.string.title_center_zone, PreferenceConfiguration.CENTER_ZONE_PREF_STRING,
                 0, 95, 5, PreferenceConfiguration.DEFAULT_CENTER_ZONE);
+        addCheck(R.string.title_checkbox_local_cursor, PreferenceConfiguration.LOCAL_CURSOR_PREF_STRING, true);
+        addList(R.string.title_local_cursor_style, PreferenceConfiguration.LOCAL_CURSOR_STYLE_PREF_STRING,
+                R.array.local_cursor_style_names, R.array.local_cursor_style_values, "dot");
         addCheck(R.string.title_checkbox_fullscreen, PreferenceConfiguration.FULLSCREEN_PREF_STRING, true);
         addList(R.string.title_host_keyboard_layout, PreferenceConfiguration.HOST_KEYBOARD_LAYOUT_PREF_STRING,
                 R.array.host_keyboard_layout_names, R.array.host_keyboard_layout_values, "qwerty");

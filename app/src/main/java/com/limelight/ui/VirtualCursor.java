@@ -19,6 +19,19 @@ public class VirtualCursor {
 
     private float x, y; // in stream pixels
 
+    /** MoonlightPlus: notified of every client-side cursor move (normalized 0..1). */
+    public interface PositionListener {
+        void onCursorMoved(float nx, float ny);
+    }
+    private PositionListener positionListener;
+
+    public void setPositionListener(PositionListener listener) {
+        positionListener = listener;
+        if (listener != null) {
+            listener.onCursorMoved(x / streamW, y / streamH);
+        }
+    }
+
     public VirtualCursor(NvConnection conn, StreamViewport viewport, int streamW, int streamH) {
         this.conn = conn;
         this.viewport = viewport;
@@ -42,6 +55,9 @@ public class VirtualCursor {
 
         conn.sendMousePosition((short) x, (short) y, (short) streamW, (short) streamH);
         viewport.followCursor(x / streamW, y / streamH);
+        if (positionListener != null) {
+            positionListener.onCursorMoved(x / streamW, y / streamH);
+        }
     }
 
     /** Absolute position update coming from elsewhere (absolute touch, stylus, hover mouse). */
@@ -49,5 +65,8 @@ public class VirtualCursor {
         x = nx * streamW;
         y = ny * streamH;
         viewport.followCursor(nx, ny);
+        if (positionListener != null) {
+            positionListener.onCursorMoved(nx, ny);
+        }
     }
 }

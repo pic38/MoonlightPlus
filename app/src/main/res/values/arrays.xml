@@ -127,12 +127,22 @@
         <item>portrait</item>
     </string-array>
     <string-array name="display_mode_names">
+        <item>@string/display_mode_constant</item>
         <item>@string/display_mode_fill_height</item>
         <item>@string/display_mode_fit</item>
     </string-array>
     <string-array name="display_mode_values" translatable="false">
+        <item>constant</item>
         <item>fill_height</item>
         <item>fit</item>
+    </string-array>
+    <string-array name="live_display_mode_names">
+        <item>@string/display_mode_constant</item>
+        <item>@string/display_mode_fill_height</item>
+    </string-array>
+    <string-array name="live_display_mode_values" translatable="false">
+        <item>constant</item>
+        <item>fill_height</item>
     </string-array>
     <string-array name="pinch_action_names">
         <item>@string/action_none</item>
@@ -151,6 +161,14 @@
     <string-array name="cursor_follow_values" translatable="false">
         <item>zone</item>
         <item>center</item>
+    </string-array>
+    <string-array name="local_cursor_style_names">
+        <item>@string/local_cursor_style_arrow</item>
+        <item>@string/local_cursor_style_dot</item>
+    </string-array>
+    <string-array name="local_cursor_style_values" translatable="false">
+        <item>arrow</item>
+        <item>dot</item>
     </string-array>
     <string-array name="gesture_preset_names">
         <item>@string/preset_moonlight</item>

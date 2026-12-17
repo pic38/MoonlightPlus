@@ -90,7 +90,7 @@ public class TrackpadGestures {
     private long lastRestTapUpTime;
     private float lastRestTapX, lastRestTapY;
 
-    private float startSpan, startCx, startCy, lastSpan, lastCx, lastCy, startZoom;
+    private float startSpan, startCx, startCy, lastSpan, lastCx, lastCy;
     private float relAccX, relAccY, scrollAccX, scrollAccY, wheelAcc;
     private long lastMoveTime;
     private float smoothedSpeed; // dp per ms
@@ -466,8 +466,8 @@ public class TrackpadGestures {
                         conn.sendMouseHighResScroll((short) iw);
                     }
                 }
-                else if (viewport != null && startSpan > 0) {
-                    viewport.setZoom(startZoom * span / startSpan);
+                else if (viewport != null && lastSpan > 0) {
+                    viewport.pinch(span / lastSpan);
                 }
                 lastSpan = span;
                 break;
@@ -507,11 +507,11 @@ public class TrackpadGestures {
                 startSpan = span;
                 wheelAcc = 0;
                 if (viewport != null) {
-                    startZoom = viewport.getZoom();
                     if (virtualCursor == null && geomView.getWidth() > 0 && geomView.getHeight() > 0) {
                         viewport.setFocus((cx - geomView.getX()) / geomView.getWidth(),
                                 (cy - geomView.getY()) / geomView.getHeight());
                     }
+                    viewport.beginPinch();
                 }
             }
             else if (hasAction(GesturePreset.TWO_MOVE) && dist(startCx, startCy, cx, cy) > decide) {

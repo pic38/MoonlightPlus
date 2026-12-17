@@ -131,8 +131,13 @@
     <string name="orientation_sensor">Capteurs (ignorer le verrouillage)</string>
     <string name="orientation_auto">Auto (respecter le verrouillage)</string>
     <string name="title_display_mode_list">Mode d\'affichage</string>
-    <string name="summary_display_mode_list">Remplir la hauteur : l\'écran du PC occupe toute la hauteur (au-dessus du clavier quand il est ouvert) et la vue suit le curseur. Adapter : tout l\'écran du PC est visible.</string>
+    <string name="summary_display_mode_list">Zoom constant : la taille des pixels du PC ne change ni avec le clavier ni avec la rotation. Remplir la hauteur : l\'écran du PC occupe toute la hauteur (au-dessus du clavier quand il est ouvert) et la vue suit le curseur. Adapter : tout l\'écran du PC est visible.</string>
     <string name="display_mode_fill_height">Remplir la hauteur (suit le curseur)</string>
+    <string name="display_mode_constant">Zoom constant</string>
+    <string name="title_checkbox_zoom_haptic">Vibration du zoom</string>
+    <string name="summary_checkbox_zoom_haptic">Vibrer quand le pincement accroche un niveau aimanté (x1, x2, écran entier…)</string>
+    <string name="zoom_whole_screen">Écran entier</string>
+    <string name="zoom_fill_height">Hauteur remplie</string>
     <string name="display_mode_fit">Adapter (tout l\'écran)</string>
     <string name="title_checkbox_key_bar">Barre de touches</string>
     <string name="summary_checkbox_key_bar">Barre toujours visible : Échap, Tab, Ctrl, Alt, Maj, Super, flèches, F1-F12. Modificateurs : 1 tap = touche suivante, 2 taps = verrouillé, 3 taps = relâché.</string>
@@ -382,8 +387,13 @@
     <string name="key_bar_rows_2">2 lignes (avec pavé de flèches)</string>
     <string name="quick_settings_title">Réglages rapides</string>
     <string name="quick_settings_close">Fermer</string>
-    <string name="quick_settings_note">Les autres réglages (résolution, mode d\'affichage, pixels nets…) sont dans les paramètres de l\'app et s\'appliquent à la session suivante.</string>
+    <string name="quick_settings_note">Les autres réglages (résolution, pixels nets…) sont dans les paramètres de l\'app et s\'appliquent à la session suivante.</string>
     <string name="title_checkbox_fullscreen">Plein écran</string>
+    <string name="title_checkbox_local_cursor">Curseur local</string>
+    <string name="title_local_cursor_style">Forme du curseur local</string>
+    <string name="local_cursor_style_arrow">Flèche</string>
+    <string name="local_cursor_style_dot">Petit point</string>
+    <string name="summary_checkbox_local_cursor">Afficher sur le téléphone un curseur qui bouge instantanément, sans attendre l\'image du PC (utile en cas de latence)</string>
     <string name="summary_checkbox_fullscreen">Masquer la barre d\'état et la barre de navigation pendant le stream</string>
     <string name="title_host_keyboard_layout">Disposition du clavier du PC</string>
     <string name="summary_host_keyboard_layout">Disposition utilisée par le PC pendant le stream. QWERTY envoie les touches telles quelles (comportement d\'origine) ; AZERTY/QWERTZ traduisent les caractères tapés pour qu\'ils sortent correctement.</string>
