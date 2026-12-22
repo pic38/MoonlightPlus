@@ -67,6 +67,9 @@ public class QuickSettingsDialog {
                 25, 300, 5, PreferenceConfiguration.DEFAULT_TRACKPAD_SENSITIVITY);
         addSeek(R.string.title_trackpad_acceleration, PreferenceConfiguration.TRACKPAD_ACCELERATION_PREF_STRING,
                 0, 100, 5, PreferenceConfiguration.DEFAULT_TRACKPAD_ACCELERATION);
+        addCheck(R.string.title_checkbox_defer_tap, PreferenceConfiguration.DEFER_TAP_PREF_STRING, true);
+        addSeek(R.string.title_defer_tap_delay, PreferenceConfiguration.DEFER_TAP_DELAY_PREF_STRING,
+                150, 600, 25, PreferenceConfiguration.DEFAULT_DEFER_TAP_DELAY, " ms");
         addSeek(R.string.title_zoom_compensation, PreferenceConfiguration.ZOOM_COMPENSATION_PREF_STRING,
                 0, 100, 5, PreferenceConfiguration.DEFAULT_ZOOM_COMPENSATION);
         addList(R.string.title_cursor_follow, PreferenceConfiguration.CURSOR_FOLLOW_PREF_STRING,
@@ -108,11 +111,16 @@ public class QuickSettingsDialog {
         return label;
     }
 
-    private void addSeek(final int titleRes, final String key, final int min, int max, final int step, int def) {
+    private void addSeek(int titleRes, String key, int min, int max, int step, int def) {
+        addSeek(titleRes, key, min, max, step, def, " %");
+    }
+
+    private void addSeek(final int titleRes, final String key, final int min, int max, final int step, int def,
+                         final String suffix) {
         final TextView label = addLabel();
         final String title = activity.getString(titleRes);
         int value = prefs.getInt(key, def);
-        label.setText(title + " : " + value + " %");
+        label.setText(title + " : " + value + suffix);
 
         SeekBar seek = new SeekBar(activity);
         seek.setMax((max - min) / step);
@@ -120,7 +128,7 @@ public class QuickSettingsDialog {
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                label.setText(title + " : " + (min + progress * step) + " %");
+                label.setText(title + " : " + (min + progress * step) + suffix);
             }
 
             @Override

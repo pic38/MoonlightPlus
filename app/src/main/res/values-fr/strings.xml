@@ -376,6 +376,10 @@
     <string name="settings_search_hint">Rechercher un réglage</string>
     <string name="settings_search_nothing">Aucun réglage trouvé</string>
     <string name="suffix_percent">%</string>
+    <string name="title_checkbox_defer_tap">Glisser sans double clic</string>
+    <string name="summary_checkbox_defer_tap">Le clic d\'un tap attend un éventuel deuxième tap, pour que double tap + glisser soit un simple glisser (pas un double clic). Les clics simples sont retardés.</string>
+    <string name="title_defer_tap_delay">Délai du deuxième tap</string>
+    <string name="summary_defer_tap_delay">Temps laissé pour le deuxième tap. Plus court = clics plus rapides.</string>
     <string name="title_trackpad_acceleration">Accélération</string>
     <string name="summary_trackpad_acceleration">Un mouvement rapide du doigt envoie le curseur plus loin qu\'un mouvement lent. 0 % = désactivé.</string>
     <string name="title_zoom_compensation">Compensation du zoom</string>

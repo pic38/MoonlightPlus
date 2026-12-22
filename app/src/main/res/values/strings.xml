@@ -396,6 +396,11 @@
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_nothing">No matching setting</string>
     <string name="suffix_percent">%</string>
+    <string name="title_checkbox_defer_tap">Drag without double click</string>
+    <string name="summary_checkbox_defer_tap">The click of a tap waits for a possible second tap, so that double tap and drag is a plain drag (not a double click). Single clicks are delayed.</string>
+    <string name="title_defer_tap_delay">Second tap delay</string>
+    <string name="summary_defer_tap_delay">Time allowed for the second tap. Shorter = faster clicks.</string>
+    <string name="suffix_ms">ms</string>
     <string name="title_trackpad_acceleration">Acceleration</string>
     <string name="summary_trackpad_acceleration">Fast finger moves send the cursor further than slow ones. 0% = off.</string>
     <string name="title_zoom_compensation">Zoom compensation</string>

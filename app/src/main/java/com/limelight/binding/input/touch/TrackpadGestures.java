@@ -85,6 +85,9 @@ public class TrackpadGestures {
     private boolean gestureActed; // a click/drag/scroll/pinch happened: no "fingers tap together"
     private boolean allTaps;
 
+    private boolean deferTaps = true;
+    private int deferMs = DOUBLE_TAP_MS;
+    private byte pendingButton; // deferred click, 0 if none
     private long lastTapUpTime;
     private float lastTapX, lastTapY;
     private long lastRestTapUpTime;
@@ -133,6 +136,79 @@ public class TrackpadGestures {
 
     public void setZoomCompensation(float zoomCompensation) {
         this.zoomCompensation = Math.max(0f, Math.min(zoomCompensation, 1f));
+    }
+
+    /**
+     * Deferred taps: the click of a tap waits for a possible second tap, so that "double tap and
+     * drag" sends a plain drag instead of a click followed by a press (seen as a double click).
+     */
+    public void setDeferredTaps(boolean enabled, int delayMs) {
+        flushPendingClick();
+        deferTaps = enabled;
+        deferMs = Math.max(100, Math.min(delayMs, 1000));
+    }
+
+    private int doubleTapWindow() {
+        return deferTaps ? deferMs : DOUBLE_TAP_MS;
+    }
+
+    /** Click of a tap, sent now or later (see setDeferredTaps). */
+    private boolean tapClick(String gesture, String dragGesture) {
+        byte button = buttonOf(preset.get(gesture));
+        if (!deferTaps || button == 0 || !hasAction(dragGesture)) {
+            return doTapAction(gesture);
+        }
+        flushPendingClick();
+        pendingButton = button;
+        handler.postDelayed(pendingClickRunnable, deferMs);
+        return true;
+    }
+
+    private final Runnable pendingClickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            flushPendingClick();
+        }
+    };
+
+    /** Sends the deferred click, if any. Returns the delay before another click can follow. */
+    private int flushPendingClick() {
+        handler.removeCallbacks(pendingClickRunnable);
+        if (pendingButton == 0) {
+            return 0;
+        }
+        final byte button = pendingButton;
+        pendingButton = 0;
+        conn.sendMouseButtonDown(button);
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                conn.sendMouseButtonUp(button);
+                host.onMouseActionDone();
+            }
+        }, CLICK_UP_DELAY_MS);
+        return 2 * CLICK_UP_DELAY_MS;
+    }
+
+    /** The second tap turned into a drag: the first click must not be sent. */
+    private void dropPendingClick() {
+        handler.removeCallbacks(pendingClickRunnable);
+        pendingButton = 0;
+    }
+
+    /** Second tap of a double tap: deferred first click, then this one. */
+    private boolean secondTapClick(final String gesture) {
+        int wait = flushPendingClick();
+        if (wait == 0) {
+            return doTapAction(gesture);
+        }
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                doTapAction(gesture);
+            }
+        }, wait);
+        return true;
     }
 
     public void setPreset(GesturePreset preset) {
@@ -208,6 +284,12 @@ public class TrackpadGestures {
 
     /** Starts a drag-type gesture. With action "none", the mover just moves the cursor. */
     private void startDrag(Finger mover, String gesture) {
+        if (GesturePreset.TAP_HOLD_DRAG1.equals(gesture) || GesturePreset.REST1_TAP_HOLD_DRAG.equals(gesture)) {
+            dropPendingClick();
+        }
+        else {
+            flushPendingClick();
+        }
         mode = MODE_DRAG;
         driver = mover;
         gestureActed = true;
@@ -294,11 +376,15 @@ public class TrackpadGestures {
                 allTaps = true;
                 driver = f;
                 if (hasAction(GesturePreset.TAP_HOLD_DRAG1) &&
-                        now - lastTapUpTime < DOUBLE_TAP_MS &&
+                        now - lastTapUpTime < doubleTapWindow() &&
                         dist(f.x, f.y, lastTapX, lastTapY) < DOUBLE_TAP_DIST_DP * density) {
                     mode = MODE_DOUBLE_TAP;
+                    // Second tap started: the deferred click waits for its outcome
+                    handler.removeCallbacks(pendingClickRunnable);
                 }
                 else {
+                    // Anything else than the second tap: the deferred click goes first
+                    flushPendingClick();
                     mode = MODE_CURSOR;
                     if (hasAction(GesturePreset.LONG_PRESS) || hasAction(GesturePreset.LONG_PRESS_DRAG)) {
                         handler.postDelayed(longPressRunnable, LONG_PRESS_MS);
@@ -315,12 +401,17 @@ public class TrackpadGestures {
                     // Extra fingers during a drag are ignored
                     break;
                 }
+                boolean restDoubleTap = fingers.size() == 2 && hasAction(GesturePreset.REST1_TAP_HOLD_DRAG) &&
+                        now - lastRestTapUpTime < doubleTapWindow() &&
+                        dist(f.x, f.y, lastRestTapX, lastRestTapY) < DOUBLE_TAP_DIST_DP * density;
+                if (!restDoubleTap) {
+                    flushPendingClick();
+                }
                 rebasePhase();
                 // Resting finger + double tap with the other finger
-                if (fingers.size() == 2 && hasAction(GesturePreset.REST1_TAP_HOLD_DRAG) &&
-                        now - lastRestTapUpTime < DOUBLE_TAP_MS &&
-                        dist(f.x, f.y, lastRestTapX, lastRestTapY) < DOUBLE_TAP_DIST_DP * density) {
+                if (restDoubleTap) {
                     mode = MODE_REST_DOUBLE_TAP;
+                    handler.removeCallbacks(pendingClickRunnable);
                     driver = f;
                 }
                 else {
@@ -581,7 +672,11 @@ public class TrackpadGestures {
                 break;
 
             case MODE_DOUBLE_TAP:
-                if (isTap && doTapAction(GesturePreset.TAP1)) {
+                if (!isTap) {
+                    // Held without moving: only the first tap was a click
+                    flushPendingClick();
+                }
+                else if (secondTapClick(GesturePreset.TAP1)) {
                     // Second tap: double click
                     gestureActed = true;
                 }
@@ -590,7 +685,7 @@ public class TrackpadGestures {
                 break;
 
             case MODE_CURSOR:
-                if (isTap && maxFingers == 1 && doTapAction(GesturePreset.TAP1)) {
+                if (isTap && maxFingers == 1 && tapClick(GesturePreset.TAP1, GesturePreset.TAP_HOLD_DRAG1)) {
                     gestureActed = true;
                     lastTapUpTime = now;
                     lastTapX = f.downX;
@@ -606,7 +701,10 @@ public class TrackpadGestures {
 
             case MODE_REST_DOUBLE_TAP:
                 if (f == driver) {
-                    if (isTap && doTapAction(GesturePreset.REST1_TAP)) {
+                    if (!isTap) {
+                        flushPendingClick();
+                    }
+                    else if (secondTapClick(GesturePreset.REST1_TAP)) {
                         gestureActed = true;
                     }
                     lastRestTapUpTime = 0;
@@ -622,8 +720,9 @@ public class TrackpadGestures {
                     }
                     if (f.downTime > newestOther + SIMULTANEOUS_MS) {
                         // Tap while other fingers rest
-                        String gesture = fingers.size() == 1 ? GesturePreset.REST1_TAP : GesturePreset.REST2_TAP;
-                        if (doTapAction(gesture)) {
+                        boolean single = fingers.size() == 1;
+                        String gesture = single ? GesturePreset.REST1_TAP : GesturePreset.REST2_TAP;
+                        if (single ? tapClick(gesture, GesturePreset.REST1_TAP_HOLD_DRAG) : doTapAction(gesture)) {
                             gestureActed = true;
                         }
                         if (fingers.size() == 1) {
@@ -664,6 +763,7 @@ public class TrackpadGestures {
 
     public void cancel() {
         handler.removeCallbacks(longPressRunnable);
+        flushPendingClick();
         if (mode == MODE_DRAG) {
             endDrag();
         }

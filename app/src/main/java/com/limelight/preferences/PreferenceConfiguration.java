@@ -100,6 +100,9 @@ public class PreferenceConfiguration {
     public static final int DEFAULT_TRACKPAD_SENSITIVITY = 100;
     public static final String TRACKPAD_ACCELERATION_PREF_STRING = "seekbar_trackpad_acceleration";
     public static final int DEFAULT_TRACKPAD_ACCELERATION = 30;
+    public static final String DEFER_TAP_PREF_STRING = "checkbox_defer_tap";
+    public static final String DEFER_TAP_DELAY_PREF_STRING = "seekbar_defer_tap_delay";
+    public static final int DEFAULT_DEFER_TAP_DELAY = 300;
     public static final String ZOOM_COMPENSATION_PREF_STRING = "seekbar_zoom_compensation";
     public static final int DEFAULT_ZOOM_COMPENSATION = 50;
     // MoonlightPlus: key bar size (percent) and number of rows
@@ -185,6 +188,8 @@ public class PreferenceConfiguration {
     public String customShortcuts;
     public int trackpadSensitivity;
     public int trackpadAcceleration;
+    public boolean deferTap;
+    public int deferTapDelay;
     public int zoomCompensation;
     public int keyBarSize;
     public int keyBarRows;
@@ -648,6 +653,8 @@ public class PreferenceConfiguration {
         config.keyBar = prefs.getBoolean(KEY_BAR_PREF_STRING, DEFAULT_KEY_BAR);
         config.trackpadSensitivity = prefs.getInt(TRACKPAD_SENSITIVITY_PREF_STRING, DEFAULT_TRACKPAD_SENSITIVITY);
         config.trackpadAcceleration = prefs.getInt(TRACKPAD_ACCELERATION_PREF_STRING, DEFAULT_TRACKPAD_ACCELERATION);
+        config.deferTap = prefs.getBoolean(DEFER_TAP_PREF_STRING, true);
+        config.deferTapDelay = prefs.getInt(DEFER_TAP_DELAY_PREF_STRING, DEFAULT_DEFER_TAP_DELAY);
         config.zoomCompensation = prefs.getInt(ZOOM_COMPENSATION_PREF_STRING, DEFAULT_ZOOM_COMPENSATION);
         config.keyBarSize = prefs.getInt(KEY_BAR_SIZE_PREF_STRING, DEFAULT_KEY_BAR_SIZE);
         config.fullscreen = prefs.getBoolean(FULLSCREEN_PREF_STRING, true);

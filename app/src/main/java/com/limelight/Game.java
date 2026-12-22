@@ -591,6 +591,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         if (trackpadGestures != null) {
             trackpadGestures.setAcceleration(prefConfig.trackpadAcceleration / 100.0f);
+            trackpadGestures.setDeferredTaps(prefConfig.deferTap, prefConfig.deferTapDelay);
             trackpadGestures.setZoomCompensation(prefConfig.zoomCompensation / 100.0f);
         }
 
@@ -2662,6 +2663,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (trackpadGestures != null) {
             trackpadGestures.setSensitivity(latest.trackpadSensitivity / 100.0f);
             trackpadGestures.setAcceleration(latest.trackpadAcceleration / 100.0f);
+            trackpadGestures.setDeferredTaps(latest.deferTap, latest.deferTapDelay);
             trackpadGestures.setZoomCompensation(latest.zoomCompensation / 100.0f);
             trackpadGestures.setPreset(GesturePreset.load(
                     android.preference.PreferenceManager.getDefaultSharedPreferences(this), latest.gesturePreset));
