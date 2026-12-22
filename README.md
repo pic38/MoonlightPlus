@@ -29,6 +29,8 @@ It installs next to the official Moonlight app (application id `com.limelight.pl
 ### Mouse and trackpad
 - **Trackpad gestures** made for precise work: tap, double tap and hold to drag, long press for right click,
   resting fingers to pick the button, two fingers to scroll, three fingers for the keyboard…
+- **Drag without double click**: the click of a tap waits for a possible second tap, so that double tap and drag
+  is a plain drag (adjustable delay).
 - **Gesture presets**: Classic (default), Moonlight and Resting, plus three fully customizable presets.
 - **Pointer speed**: sensitivity, acceleration, and compensation of the zoom level.
 - **Local cursor**: a dot (or arrow) drawn on the phone moves instantly, ahead of the host cursor delayed by
@@ -109,6 +111,8 @@ Il s'installe à côté de l'application Moonlight officielle (identifiant `com.
 ### Souris et trackpad
 - **Gestes de trackpad** pensés pour le travail précis : tap, double tap maintenu pour glisser, appui long pour
   le clic droit, doigts posés pour choisir le bouton, deux doigts pour défiler, trois doigts pour le clavier…
+- **Glisser sans double clic** : le clic d'un tap attend un éventuel deuxième tap, pour que double tap + glisser
+  soit un simple glisser (délai réglable).
 - **Presets de gestes** : Classique (par défaut), Moonlight et Doigts posés, plus trois presets entièrement personnalisables.
 - **Vitesse du pointeur** : sensibilité, accélération, et compensation du niveau de zoom.
 - **Curseur local** : un point (ou une flèche) dessiné sur le téléphone bouge instantanément, en avance sur le curseur
