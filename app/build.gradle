@@ -22,8 +22,8 @@ android {
         targetSdk 36
 
         // MoonlightPlus version, based on Moonlight 12.2 (versionCode 315)
-        versionName "1.1 (Moonlight 12.2)"
-        versionCode = 316
+        versionName "1.2 (Moonlight 12.2)"
+        versionCode = 317
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'
