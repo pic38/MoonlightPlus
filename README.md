@@ -23,6 +23,9 @@ It installs next to the official Moonlight app (application id `com.limelight.pl
 - **Sharp pixels** (default): nearest-neighbour scaling through OpenGL, aligned on whole pixels.
   Smooth scaling is still available.
 - **Cursor follow**: the view moves only when the cursor leaves an adjustable central zone, or keeps it centered.
+- **Connection kept in the background**: use another app or turn the screen off, then come back to the stream without
+  reconnecting. Disconnects after an adjustable delay (10 min by default, 2 min at most on mobile data), or from the
+  notification. Requires sharp pixels.
 - **Screen orientation** from the phone's sensors, even when auto-rotate is off, and **portrait mode**.
 - **Full screen** on or off.
 
@@ -105,6 +108,9 @@ Il s'installe à côté de l'application Moonlight officielle (identifiant `com.
 - **Pixels nets** (par défaut) : mise à l'échelle sans lissage via OpenGL, alignée sur les pixels entiers.
   Le lissage reste disponible.
 - **Suivi du curseur** : la vue ne bouge que quand le curseur sort d'une zone centrale réglable, ou le garde au centre.
+- **Connexion gardée en arrière-plan** : utilisez une autre appli ou éteignez l'écran, puis revenez au stream sans
+  reconnexion. Déconnexion après un délai réglable (10 min par défaut, 2 min maximum en données mobiles) ou depuis la
+  notification. Nécessite les pixels nets.
 - **Orientation** selon les capteurs du téléphone, même avec la rotation automatique désactivée, et **mode portrait**.
 - **Plein écran** activable ou non.
 
