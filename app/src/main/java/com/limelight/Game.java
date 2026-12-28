@@ -188,6 +188,29 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private WifiManager.WifiLock highPerfWifiLock;
     private WifiManager.WifiLock lowLatencyWifiLock;
 
+    // MoonlightPlus: stream kept alive while another app is used or the screen is off
+    private static final int METERED_BACKGROUND_MINUTES = 2;
+    private static final long BACKGROUND_CHECK_MS = 10000;
+    private boolean inBackground = false;
+    private long backgroundSince;
+    private android.os.PowerManager.WakeLock backgroundWakeLock;
+    private AndroidAudioRenderer audioRenderer;
+    private final Handler backgroundHandler = new Handler(android.os.Looper.getMainLooper());
+    private final Runnable backgroundCheck = new Runnable() {
+        @Override
+        public void run() {
+            // The network may have become metered since the last check
+            long left = backgroundSince + backgroundLimitMs() - android.os.SystemClock.elapsedRealtime();
+            if (left <= 0) {
+                LimeLog.info("Background time limit reached");
+                disconnectInBackground();
+            }
+            else {
+                backgroundHandler.postDelayed(this, Math.min(left, BACKGROUND_CHECK_MS));
+            }
+        }
+    };
+
     private boolean connectedToUsbDriverService = false;
     private ServiceConnection usbDriverServiceConnection = new ServiceConnection() {
         @Override
@@ -1165,9 +1188,168 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         hideSystemUi(50);
     }
 
+    // MoonlightPlus: only the GL path can go on without a window (the decoder renders to our own
+    // SurfaceTexture), so the direct path (smooth scaling, HDR) still disconnects.
+    private boolean canStayInBackground() {
+        return prefConfig.backgroundStream && connected && videoScaler != null && !isFinishing();
+    }
+
+    private long backgroundLimitMs() {
+        int minutes = prefConfig.backgroundTimeout;
+        ConnectivityManager connMgr = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (connMgr.isActiveNetworkMetered()) {
+            minutes = Math.min(minutes, METERED_BACKGROUND_MINUTES);
+        }
+        return minutes * 60000L;
+    }
+
+    // Returns false if Android refuses, the stream must then be stopped
+    private boolean enterBackground() {
+        if (inBackground) {
+            return true;
+        }
+
+        long limit = backgroundLimitMs();
+        try {
+            StreamKeepAliveService.start(this, pcName, System.currentTimeMillis() + limit,
+                    prefConfig.backgroundAudio, this::disconnectInBackground);
+        } catch (RuntimeException e) {
+            LimeLog.warning("Can't keep the stream in the background: " + e);
+            return false;
+        }
+
+        LimeLog.info("Stream kept in the background");
+        inBackground = true;
+        backgroundSince = android.os.SystemClock.elapsedRealtime();
+        backgroundHandler.postDelayed(backgroundCheck, Math.min(limit, BACKGROUND_CHECK_MS));
+
+        // Keep the CPU running with the screen off
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+        backgroundWakeLock = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MoonlightPlus:BackgroundStream");
+        backgroundWakeLock.setReferenceCounted(false);
+        backgroundWakeLock.acquire(limit + 60000);
+
+        releaseHeldInput();
+        controllerHandler.disableSensors();
+        if (audioRenderer != null) {
+            audioRenderer.setMuted(!prefConfig.backgroundAudio);
+        }
+        decoderRenderer.notifyVideoBackground();
+        decoderRenderer.setBackgroundFailureCallback(() -> runOnUiThread(() -> {
+            if (inBackground) {
+                disconnectInBackground();
+            }
+        }));
+        UiHelper.notifyStreamEnteringPiP(this);
+        return true;
+    }
+
+    // Back to the stream, or connection stopped
+    private void leaveBackground() {
+        if (!inBackground) {
+            return;
+        }
+        inBackground = false;
+        backgroundHandler.removeCallbacks(backgroundCheck);
+        StreamKeepAliveService.stop();
+        if (backgroundWakeLock != null) {
+            backgroundWakeLock.release();
+            backgroundWakeLock = null;
+        }
+        decoderRenderer.setBackgroundFailureCallback(null);
+    }
+
+    private void disconnectInBackground() {
+        displayedFailureDialog = true;
+        decoderRenderer.prepareForStop();
+        stopConnection();
+        clearCrashCount();
+        finish();
+    }
+
+    // Don't leave a key or a mouse button pressed on the host
+    private void releaseHeldInput() {
+        if (trackpadGestures != null) {
+            trackpadGestures.cancel();
+        }
+        if (keyBar != null) {
+            keyBar.releaseAll();
+        }
+        modifierFlags = 0;
+        for (Integer keyCode : new java.util.ArrayList<>(remappedKeys.keySet())) {
+            remappedKeyUp(keyCode);
+        }
+        for (byte button = MouseButtonPacket.BUTTON_LEFT; button <= MouseButtonPacket.BUTTON_X2; button++) {
+            conn.sendMouseButtonUp(button);
+        }
+        // Left/right Shift, Ctrl, Alt, then left/right Super
+        for (int vk : new int[] { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C }) {
+            conn.sendKeyboardInput((short) vk, KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+
+        if (inBackground) {
+            leaveBackground();
+            if (audioRenderer != null) {
+                audioRenderer.setMuted(false);
+            }
+            decoderRenderer.notifyVideoForeground();
+            controllerHandler.enableSensors();
+            if (virtualController != null && !isHidingOverlays) {
+                virtualController.show();
+            }
+            UiHelper.notifyStreamExitingPiP(this);
+            hideSystemUi(500);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+
+        // The notification only brings the stream back, and so does starting the same app again
+        String pcUuid = intent.getStringExtra(EXTRA_PC_UUID);
+        int appId = intent.getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID);
+        if (appId == StreamConfiguration.INVALID_APP_ID || (connected && appId == app.getAppId() &&
+                pcUuid != null && pcUuid.equals(getIntent().getStringExtra(EXTRA_PC_UUID)))) {
+            return;
+        }
+
+        // Another PC or app: replace this stream. The new connection waits for this one to stop.
+        if (conn != null) {
+            displayedFailureDialog = true;
+            decoderRenderer.prepareForStop();
+            stopConnection();
+        }
+        finish();
+        startActivity(new Intent(this, Game.class).putExtras(intent));
+    }
+
+    private void clearCrashCount() {
+        // Clear the tombstone count if we terminated normally
+        if (!reportedCrash && tombstonePrefs.getInt("CrashCount", 0) != 0) {
+            tombstonePrefs.edit()
+                    .putInt("CrashCount", 0)
+                    .putInt("LastNotifiedCrashCount", 0)
+                    .apply();
+        }
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
+
+        // MoonlightPlus: destroyed by the system while in the background (task cleared...)
+        if (connected) {
+            displayedFailureDialog = true;
+            prefConfig.enablePip = false; // no PiP update on a destroyed activity
+            decoderRenderer.prepareForStop();
+            stopConnection();
+        }
 
         if (videoScaler != null) {
             videoScaler.stop();
@@ -1226,6 +1408,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             virtualController.hide();
         }
 
+        if (canStayInBackground() && enterBackground()) {
+            return;
+        }
+
         if (conn != null) {
             int videoFormat = decoderRenderer.getActiveVideoFormat();
 
@@ -1275,13 +1461,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 }
             }
 
-            // Clear the tombstone count if we terminated normally
-            if (!reportedCrash && tombstonePrefs.getInt("CrashCount", 0) != 0) {
-                tombstonePrefs.edit()
-                        .putInt("CrashCount", 0)
-                        .putInt("LastNotifiedCrashCount", 0)
-                        .apply();
-            }
+            clearCrashCount();
         }
 
         finish();
@@ -2644,6 +2824,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             hostLayout = HostKeyboardLayout.forName(latest.hostKeyboardLayout);
         }
         prefConfig.zoomHaptic = latest.zoomHaptic;
+        prefConfig.backgroundStream = latest.backgroundStream;
+        prefConfig.backgroundTimeout = latest.backgroundTimeout;
+        prefConfig.backgroundAudio = latest.backgroundAudio;
         if (viewport != null && viewport.getMode() != StreamViewport.Mode.FIT &&
                 !latest.displayMode.equals(prefConfig.displayMode)) {
             prefConfig.displayMode = latest.displayMode;
@@ -2777,6 +2960,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void stopConnection() {
+        leaveBackground();
+
         if (connecting || connected) {
             connecting = connected = false;
             updatePipAutoEnter();
@@ -3027,6 +3212,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     public void rumble(short controllerNumber, short lowFreqMotor, short highFreqMotor) {
         LimeLog.info(String.format((Locale)null, "Rumble on gamepad %d: %04x %04x", controllerNumber, lowFreqMotor, highFreqMotor));
 
+        if (inBackground && (lowFreqMotor != 0 || highFreqMotor != 0)) {
+            return;
+        }
         controllerHandler.handleRumble(controllerNumber, lowFreqMotor, highFreqMotor);
     }
 
@@ -3060,6 +3248,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
 
         if (attemptedConnection && videoScaler != null) {
+            // New window after a stay in the background (does nothing if it's still the same)
+            if (!videoScaler.attachOutput(holder.getSurface())) {
+                LimeLog.severe("Can't draw to the new surface");
+                finish();
+                return;
+            }
             // Output size changed (rotation): redraw at the new size
             videoScaler.requestRedraw();
         }
@@ -3088,8 +3282,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 }
             }
 
-            conn.start(new AndroidAudioRenderer(Game.this, prefConfig.enableAudioFx),
-                    decoderRenderer, Game.this);
+            audioRenderer = new AndroidAudioRenderer(Game.this, prefConfig.enableAudioFx);
+            conn.start(audioRenderer, decoderRenderer, Game.this);
         }
     }
 
@@ -3138,6 +3332,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     public void surfaceDestroyed(SurfaceHolder holder) {
         if (!surfaceCreated) {
             throw new IllegalStateException("Surface destroyed before creation!");
+        }
+
+        // MoonlightPlus: the decoder doesn't use this surface, it can go on without it.
+        // onStop() then decides whether the connection is kept.
+        if (canStayInBackground() && videoScaler.detachOutput()) {
+            return;
         }
 
         if (attemptedConnection) {

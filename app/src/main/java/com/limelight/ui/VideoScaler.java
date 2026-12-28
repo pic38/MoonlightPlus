@@ -17,6 +17,7 @@ import com.limelight.LimeLog;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 
 /**
@@ -55,7 +56,9 @@ public class VideoScaler implements SurfaceTexture.OnFrameAvailableListener {
 
     private EGLDisplay eglDisplay = EGL14.EGL_NO_DISPLAY;
     private EGLContext eglContext = EGL14.EGL_NO_CONTEXT;
-    private EGLSurface eglSurface = EGL14.EGL_NO_SURFACE;
+    private EGLConfig eglConfig;
+    private EGLSurface eglSurface = EGL14.EGL_NO_SURFACE;     // window; none while detached
+    private EGLSurface idleSurface = EGL14.EGL_NO_SURFACE;    // 1x1 off-screen surface used while detached
 
     private int program, texId, aPosLoc, aTexLoc, uTexMatrixLoc;
     private SurfaceTexture surfaceTexture;
@@ -122,6 +125,76 @@ public class VideoScaler implements SurfaceTexture.OnFrameAvailableListener {
         if (handler != null) {
             handler.post(this::draw);
         }
+    }
+
+    /**
+     * The window is going away but the stream continues: keep consuming the frames without drawing
+     * them. When this returns, the output surface isn't used any more. Returns false if it failed.
+     */
+    public boolean detachOutput() {
+        return runAndWait(() -> {
+            if (eglDisplay == EGL14.EGL_NO_DISPLAY) {
+                return false;
+            }
+            if (idleSurface == EGL14.EGL_NO_SURFACE) {
+                idleSurface = EGL14.eglCreatePbufferSurface(eglDisplay, eglConfig,
+                        new int[] { EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE }, 0);
+            }
+            boolean ok = idleSurface != EGL14.EGL_NO_SURFACE &&
+                    EGL14.eglMakeCurrent(eglDisplay, idleSurface, idleSurface, eglContext);
+            if (ok && eglSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglDestroySurface(eglDisplay, eglSurface);
+                eglSurface = EGL14.EGL_NO_SURFACE;
+            }
+            return ok;
+        });
+    }
+
+    /** Draw to a new window after detachOutput(), starting with the latest frame. */
+    public boolean attachOutput(final Surface output) {
+        return runAndWait(() -> {
+            if (eglDisplay == EGL14.EGL_NO_DISPLAY) {
+                return false;
+            }
+            if (eglSurface != EGL14.EGL_NO_SURFACE) {
+                return true; // still attached
+            }
+            EGLSurface window = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, output,
+                    new int[] { EGL14.EGL_NONE }, 0);
+            if (window == EGL14.EGL_NO_SURFACE) {
+                return false;
+            }
+            if (!EGL14.eglMakeCurrent(eglDisplay, window, window, eglContext)) {
+                EGL14.eglDestroySurface(eglDisplay, window);
+                return false;
+            }
+            eglSurface = window;
+            EGL14.eglSwapInterval(eglDisplay, 0);
+            draw();
+            return true;
+        });
+    }
+
+    private boolean runAndWait(final Callable<Boolean> task) {
+        if (handler == null) {
+            return false;
+        }
+        final boolean[] result = new boolean[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+        handler.post(() -> {
+            try {
+                result[0] = task.call();
+            } catch (Exception e) {
+                LimeLog.warning("VideoScaler surface error: " + e);
+            }
+            latch.countDown();
+        });
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return result[0];
     }
 
     public void stop() {
@@ -202,7 +275,7 @@ public class VideoScaler implements SurfaceTexture.OnFrameAvailableListener {
                 EGL14.EGL_GREEN_SIZE, 8,
                 EGL14.EGL_BLUE_SIZE, 8,
                 EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
+                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT | EGL14.EGL_PBUFFER_BIT,
                 EGL14.EGL_NONE
         };
         EGLConfig[] configs = new EGLConfig[1];
@@ -210,6 +283,8 @@ public class VideoScaler implements SurfaceTexture.OnFrameAvailableListener {
         if (!EGL14.eglChooseConfig(eglDisplay, attribs, 0, configs, 0, 1, numConfigs, 0) || numConfigs[0] == 0) {
             throw new RuntimeException("eglChooseConfig failed");
         }
+
+        eglConfig = configs[0];
 
         int[] ctxAttribs = { EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE };
         eglContext = EGL14.eglCreateContext(eglDisplay, configs[0], EGL14.EGL_NO_CONTEXT, ctxAttribs, 0);
@@ -354,12 +429,16 @@ public class VideoScaler implements SurfaceTexture.OnFrameAvailableListener {
             if (eglSurface != EGL14.EGL_NO_SURFACE) {
                 EGL14.eglDestroySurface(eglDisplay, eglSurface);
             }
+            if (idleSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglDestroySurface(eglDisplay, idleSurface);
+            }
             if (eglContext != EGL14.EGL_NO_CONTEXT) {
                 EGL14.eglDestroyContext(eglDisplay, eglContext);
             }
             EGL14.eglReleaseThread();
         }
         eglSurface = EGL14.EGL_NO_SURFACE;
+        idleSurface = EGL14.EGL_NO_SURFACE;
         eglContext = EGL14.EGL_NO_CONTEXT;
         eglDisplay = EGL14.EGL_NO_DISPLAY;
     }

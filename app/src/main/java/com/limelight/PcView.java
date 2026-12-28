@@ -232,6 +232,15 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private void completeOnCreate() {
         completeOnCreateCalled = true;
 
+        // MoonlightPlus: for the notification of a stream kept in the background. Android itself
+        // stops asking after two refusals.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                PreferenceConfiguration.readPreferences(this).backgroundStream &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 0);
+        }
+
         shortcutHelper = new ShortcutHelper(this);
 
         UiHelper.setLocale(this);

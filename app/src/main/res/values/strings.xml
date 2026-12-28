@@ -426,4 +426,20 @@
     <string name="host_layout_qwerty">QWERTY (US) - no translation</string>
     <string name="host_layout_azerty">AZERTY (French)</string>
     <string name="host_layout_qwertz">QWERTZ (German)</string>
+
+    <!-- MoonlightPlus: background stream -->
+    <string name="screen_background">Background</string>
+    <string name="screen_background_summary">Keep the connection while using other apps</string>
+    <string name="title_checkbox_background_stream">Keep the connection in the background</string>
+    <string name="summary_checkbox_background_stream">The stream goes on while you use another app or the screen is off. Uses battery and data. Not available with smooth scaling, stretched video or HDR.</string>
+    <string name="title_background_timeout">Disconnect after</string>
+    <string name="summary_background_timeout">Time in the background before disconnecting (2 min at most on mobile data).</string>
+    <string name="title_checkbox_background_audio">Keep the sound in the background</string>
+    <string name="summary_checkbox_background_audio">Otherwise the PC sound is muted until you come back.</string>
+    <string name="background_channel_name">Stream in the background</string>
+    <string name="background_title">Stream in progress</string>
+    <string name="background_title_pc">Stream in progress: %1$s</string>
+    <string name="background_text">Tap to come back</string>
+    <string name="background_disconnect">Disconnect</string>
+    <string name="suffix_min">min</string>
 </resources>

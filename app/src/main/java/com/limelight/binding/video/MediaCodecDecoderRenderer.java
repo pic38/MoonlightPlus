@@ -438,6 +438,26 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
     }
 
+    // MoonlightPlus: set while the stream is kept in the background
+    private volatile Runnable backgroundFailureCallback;
+
+    public void setBackgroundFailureCallback(Runnable callback) {
+        backgroundFailureCallback = callback;
+    }
+
+    // Android may take the decoder away from a background app: end the stream instead of crashing.
+    // Returns false in the foreground.
+    private boolean failInBackground(Exception e) {
+        Runnable callback = backgroundFailureCallback;
+        if (callback == null) {
+            return false;
+        }
+        LimeLog.warning("Decoder lost in the background: " + e);
+        stopping = true;
+        callback.run();
+        return true;
+    }
+
     public void notifyVideoForeground() {
         foreground = true;
     }
@@ -804,11 +824,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         codecRecoveryType.set(CR_RECOVERY_TYPE_NONE);
                     } catch (IllegalStateException e) {
                         // If we failed to recover after all of these attempts, just crash
-                        if (!reportedCrash) {
-                            reportedCrash = true;
-                            crashListener.notifyCrash(e);
+                        if (!failInBackground(e)) {
+                            if (!reportedCrash) {
+                                reportedCrash = true;
+                                crashListener.notifyCrash(e);
+                            }
+                            throw new RendererException(this, e);
                         }
-                        throw new RendererException(this, e);
+                        codecRecoveryType.set(CR_RECOVERY_TYPE_NONE);
                     }
                 }
 
@@ -936,6 +959,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 // This isn't the first time we've had an exception processing video
                 if (SystemClock.uptimeMillis() - initialExceptionTimestamp >= EXCEPTION_REPORT_DELAY_MS) {
                     // It's been over 3 seconds and we're still getting exceptions. Throw the original now.
+                    if (failInBackground(initialException)) {
+                        return false;
+                    }
                     if (!reportedCrash) {
                         reportedCrash = true;
                         crashListener.notifyCrash(initialException);
@@ -1173,6 +1199,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // so generate a decoder hung exception
             if (deltaMs >= 5000 && initialException == null) {
                 DecoderHungException decoderHungException = new DecoderHungException(deltaMs);
+                if (failInBackground(decoderHungException)) {
+                    return false;
+                }
                 if (!reportedCrash) {
                     reportedCrash = true;
                     crashListener.notifyCrash(decoderHungException);
@@ -1257,7 +1286,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     @Override
     public void cleanup() {
-        videoDecoder.release();
+        // null if the decoder couldn't be recreated after an error
+        if (videoDecoder != null) {
+            videoDecoder.release();
+        }
     }
 
     @Override

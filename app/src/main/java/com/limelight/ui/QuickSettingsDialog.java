@@ -21,8 +21,7 @@ import com.limelight.preferences.PreferenceConfiguration;
 /**
  * MoonlightPlus: in-stream quick settings (opened from the ⚙ key of the key bar).
  * Values are saved to the app preferences and applied immediately through the listener.
- * Opening the full settings would end the stream, since the stream activity can't stay
- * in the background.
+ * The full settings can't be opened over the stream: most of them only apply to a new session.
  */
 public class QuickSettingsDialog {
     public interface Listener {
@@ -86,6 +85,10 @@ public class QuickSettingsDialog {
                 60, 200, 10, PreferenceConfiguration.DEFAULT_KEY_BAR_SIZE);
         addList(R.string.title_key_bar_rows, PreferenceConfiguration.KEY_BAR_ROWS_PREF_STRING,
                 R.array.key_bar_rows_names, R.array.key_bar_rows_values, PreferenceConfiguration.DEFAULT_KEY_BAR_ROWS);
+        addCheck(R.string.title_checkbox_background_stream, PreferenceConfiguration.BACKGROUND_STREAM_PREF_STRING, true);
+        addSeek(R.string.title_background_timeout, PreferenceConfiguration.BACKGROUND_TIMEOUT_PREF_STRING,
+                1, 60, 1, PreferenceConfiguration.DEFAULT_BACKGROUND_TIMEOUT, " min");
+        addCheck(R.string.title_checkbox_background_audio, PreferenceConfiguration.BACKGROUND_AUDIO_PREF_STRING, false);
 
         TextView note = new TextView(activity);
         note.setText(R.string.quick_settings_note);

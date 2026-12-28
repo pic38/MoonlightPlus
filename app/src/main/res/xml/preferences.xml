@@ -50,6 +50,11 @@
             <ListPreference android:key="list_key_bar_rows" android:dependency="checkbox_key_bar" android:title="@string/title_key_bar_rows" android:summary="%s" android:entries="@array/key_bar_rows_names" android:entryValues="@array/key_bar_rows_values" android:defaultValue="2"/>
             <EditTextPreference android:key="edit_custom_shortcuts" android:dependency="checkbox_key_bar" android:title="@string/title_custom_shortcuts" android:summary="@string/summary_custom_shortcuts" android:dialogMessage="@string/dialog_custom_shortcuts" android:defaultValue="@string/default_custom_shortcuts" android:inputType="textMultiLine|textNoSuggestions" android:minLines="6" android:gravity="top"/>
         </PreferenceScreen>
+        <PreferenceScreen android:key="screen_background" android:title="@string/screen_background" android:summary="@string/screen_background_summary">
+            <CheckBoxPreference android:key="checkbox_background_stream" android:title="@string/title_checkbox_background_stream" android:summary="@string/summary_checkbox_background_stream" android:defaultValue="true"/>
+            <com.limelight.preferences.SeekBarPreference android:key="seekbar_background_timeout" android:dependency="checkbox_background_stream" android:defaultValue="10" android:max="60" seekbar:min="1" seekbar:step="1" android:text="@string/suffix_min" android:title="@string/title_background_timeout" android:summary="@string/summary_background_timeout"/>
+            <CheckBoxPreference android:key="checkbox_background_audio" android:dependency="checkbox_background_stream" android:title="@string/title_checkbox_background_audio" android:summary="@string/summary_checkbox_background_audio" android:defaultValue="false"/>
+        </PreferenceScreen>
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_moonlight_settings">
         <PreferenceScreen android:key="screen_video" android:title="@string/category_basic_settings" android:summary="@string/screen_video_summary">

@@ -103,6 +103,11 @@ public class PreferenceConfiguration {
     public static final String DEFER_TAP_PREF_STRING = "checkbox_defer_tap";
     public static final String DEFER_TAP_DELAY_PREF_STRING = "seekbar_defer_tap_delay";
     public static final int DEFAULT_DEFER_TAP_DELAY = 300;
+    // MoonlightPlus: stream kept while another app is used
+    public static final String BACKGROUND_STREAM_PREF_STRING = "checkbox_background_stream";
+    public static final String BACKGROUND_TIMEOUT_PREF_STRING = "seekbar_background_timeout"; // minutes
+    public static final int DEFAULT_BACKGROUND_TIMEOUT = 10;
+    public static final String BACKGROUND_AUDIO_PREF_STRING = "checkbox_background_audio";
     public static final String ZOOM_COMPENSATION_PREF_STRING = "seekbar_zoom_compensation";
     public static final int DEFAULT_ZOOM_COMPENSATION = 50;
     // MoonlightPlus: key bar size (percent) and number of rows
@@ -190,6 +195,9 @@ public class PreferenceConfiguration {
     public int trackpadAcceleration;
     public boolean deferTap;
     public int deferTapDelay;
+    public boolean backgroundStream;
+    public int backgroundTimeout;
+    public boolean backgroundAudio;
     public int zoomCompensation;
     public int keyBarSize;
     public int keyBarRows;
@@ -655,6 +663,9 @@ public class PreferenceConfiguration {
         config.trackpadAcceleration = prefs.getInt(TRACKPAD_ACCELERATION_PREF_STRING, DEFAULT_TRACKPAD_ACCELERATION);
         config.deferTap = prefs.getBoolean(DEFER_TAP_PREF_STRING, true);
         config.deferTapDelay = prefs.getInt(DEFER_TAP_DELAY_PREF_STRING, DEFAULT_DEFER_TAP_DELAY);
+        config.backgroundStream = prefs.getBoolean(BACKGROUND_STREAM_PREF_STRING, true);
+        config.backgroundTimeout = prefs.getInt(BACKGROUND_TIMEOUT_PREF_STRING, DEFAULT_BACKGROUND_TIMEOUT);
+        config.backgroundAudio = prefs.getBoolean(BACKGROUND_AUDIO_PREF_STRING, false);
         config.zoomCompensation = prefs.getInt(ZOOM_COMPENSATION_PREF_STRING, DEFAULT_ZOOM_COMPENSATION);
         config.keyBarSize = prefs.getInt(KEY_BAR_SIZE_PREF_STRING, DEFAULT_KEY_BAR_SIZE);
         config.fullscreen = prefs.getBoolean(FULLSCREEN_PREF_STRING, true);
